@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "checks": [
+    "DLinear affine equivalence",
+    "RevIN shift example",
+    "MoLE convex mixing",
+    "periodic one-based indexing",
+    "affine periodic recurrence",
+    "linear trend extrapolation"
+  ],
+  "scope": "NumPy teaching examples only; no model training",
+  "mole_main_fraction": 0.7803030303030303,
+  "mole_multiseed_fraction": 0.6666666666666666
+}

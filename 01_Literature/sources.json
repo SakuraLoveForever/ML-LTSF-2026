@@ -1,0 +1,32 @@
+{
+  "checked": "2026-12-05",
+  "papers": {
+    "ltsf-linear.pdf": {
+      "sha256": "97abddd1821cc72942c8d7ddde7e99466bb91f1bddc37c2b54e0e97be7b5be1b",
+      "bytes": 1584902
+    },
+    "mole.pdf": {
+      "sha256": "cc50072bad3d27a40a5341d5bcfa49948fcad27549a02f62742dec7794d54e45",
+      "bytes": 3019910
+    },
+    "rlinear-v1.pdf": {
+      "sha256": "ecf3c3407f28a05673a54e204e94495857fb8356adbccdd1644ae20d8bba0905",
+      "bytes": 1474464
+    },
+    "rlinear-v2.pdf": {
+      "sha256": "e4a25dae5d8f340eaf56a70af70d251518dcb1a3a785634776a2755a1000d408",
+      "bytes": 5189752
+    }
+  },
+  "code": {
+    "ltsf-linear": {
+      "commit": "0c113668a3b88c4c4ee586b8c5ec3e539c4de5a6"
+    },
+    "rlinear": {
+      "commit": "0fec00104f754f4fbf795b9b4da5fa2459b32e76"
+    },
+    "mole": {
+      "commit": "a4f9fa8a6640598e953464f39f021a641cd9146c"
+    }
+  }
+}
