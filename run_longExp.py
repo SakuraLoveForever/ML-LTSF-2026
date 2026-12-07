@@ -17,7 +17,7 @@ parser.add_argument('--is_training', type=int, required=True, default=1, help='s
 parser.add_argument('--train_only', type=bool, required=False, default=False, help='perform training on full input dataset without validation and testing')
 parser.add_argument('--model_id', type=str, required=True, default='test', help='model id')
 parser.add_argument('--model', type=str, required=True, default='Autoformer',
-                    help='model name, options: [Autoformer, Informer, Transformer]')
+                    help='model name: Autoformer, Informer, Transformer, DLinear, DLinear_B, NLinear, Linear, RLinear')
 
 # data loader
 parser.add_argument('--data', type=str, required=True, default='ETTm1', help='dataset type')
@@ -38,6 +38,8 @@ parser.add_argument('--pred_len', type=int, default=96, help='prediction sequenc
 
 # DLinear
 parser.add_argument('--individual', action='store_true', default=False, help='DLinear: a linear layer for each variate(channel) individually')
+parser.add_argument('--disable_chmix', dest='use_chmix', action='store_false',
+                    help='disable the residual channel mixer in DLinear_B')
 # Formers 
 parser.add_argument('--embed_type', type=int, default=0, help='0: default 1: value embedding + temporal embedding + positional embedding 2: value embedding + temporal embedding 3: value embedding + positional embedding 4: value embedding')
 parser.add_argument('--enc_in', type=int, default=7, help='encoder input size') # DLinear with --individual, use this hyperparameter as the number of channels
@@ -80,6 +82,9 @@ parser.add_argument('--devices', type=str, default='0,1,2,3', help='device ids o
 parser.add_argument('--test_flop', action='store_true', default=False, help='See utils/tools for usage')
 
 args = parser.parse_args()
+
+if args.model == 'DLinear_B' and not args.use_chmix:
+    args.des += '_no_chmix'
 
 args.use_gpu = True if torch.cuda.is_available() and args.use_gpu else False
 
