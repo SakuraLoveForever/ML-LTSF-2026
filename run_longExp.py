@@ -17,7 +17,7 @@ parser.add_argument('--is_training', type=int, required=True, default=1, help='s
 parser.add_argument('--train_only', type=bool, required=False, default=False, help='perform training on full input dataset without validation and testing')
 parser.add_argument('--model_id', type=str, required=True, default='test', help='model id')
 parser.add_argument('--model', type=str, required=True, default='Autoformer',
-                    help='model name: Autoformer, Informer, Transformer, DLinear, DLinear_B, NLinear, Linear, RLinear')
+                    help='model name: Autoformer, Informer, Transformer, DLinear, DLinear_A, DLinear_B, MS_MixLinear, NLinear, Linear, RLinear')
 
 # data loader
 parser.add_argument('--data', type=str, required=True, default='ETTm1', help='dataset type')
@@ -38,8 +38,16 @@ parser.add_argument('--pred_len', type=int, default=96, help='prediction sequenc
 
 # DLinear
 parser.add_argument('--individual', action='store_true', default=False, help='DLinear: a linear layer for each variate(channel) individually')
-parser.add_argument('--disable_chmix', dest='use_chmix', action='store_false',
-                    help='disable the residual channel mixer in DLinear_B')
+parser.add_argument('--use_chmix', type=int, choices=(0, 1), default=1,
+                    help='DLinear_B and MS_MixLinear: enable the residual channel mixer (1=on, 0=off)')
+parser.add_argument('--disable_chmix', dest='use_chmix', action='store_const', const=0,
+                    default=argparse.SUPPRESS, help='alias for --use_chmix 0')
+# DLinear_A (Task-3 improvements: RevIN + Multi-scale Decomp + Frequency Filter)
+parser.add_argument('--use_revin', type=int, default=1, help='DLinear_A: enable RevIN (1=on, 0=off)')
+parser.add_argument('--use_multiscale', type=int, default=1, help='DLinear_A: enable multi-scale decomposition (1=on, 0=off)')
+parser.add_argument('--ms_kernels', type=str, default='13,25,49', help='DLinear_A: comma-separated odd kernel sizes for multi-scale moving avg')
+parser.add_argument('--use_freq_filter', type=int, default=1, help='DLinear_A: enable rFFT seasonal denoising filter (1=on, 0=off)')
+parser.add_argument('--freq_cutoff_ratio', type=float, default=0.5, help='DLinear_A: low-pass frequency cutoff ratio in (0, 1]')
 # Formers 
 parser.add_argument('--embed_type', type=int, default=0, help='0: default 1: value embedding + temporal embedding + positional embedding 2: value embedding + temporal embedding 3: value embedding + positional embedding 4: value embedding')
 parser.add_argument('--enc_in', type=int, default=7, help='encoder input size') # DLinear with --individual, use this hyperparameter as the number of channels
@@ -81,83 +89,87 @@ parser.add_argument('--use_multi_gpu', action='store_true', help='use multiple g
 parser.add_argument('--devices', type=str, default='0,1,2,3', help='device ids of multile gpus')
 parser.add_argument('--test_flop', action='store_true', default=False, help='See utils/tools for usage')
 
-args = parser.parse_args()
+if __name__ == '__main__':
+    args = parser.parse_args()
 
-if args.model == 'DLinear_B' and not args.use_chmix:
-    args.des += '_no_chmix'
+    if args.model == 'DLinear_B' and not args.use_chmix:
+        args.des += '_no_chmix'
+    if args.model == 'MS_MixLinear':
+        a_flags = (args.use_revin, args.use_multiscale, args.use_freq_filter)
+        args.des += '_a' + ''.join(str(int(bool(flag))) for flag in a_flags) + f'_b{args.use_chmix}'
 
-args.use_gpu = True if torch.cuda.is_available() and args.use_gpu else False
+    args.use_gpu = True if torch.cuda.is_available() and args.use_gpu else False
 
-if args.use_gpu and args.use_multi_gpu:
-    args.dvices = args.devices.replace(' ', '')
-    device_ids = args.devices.split(',')
-    args.device_ids = [int(id_) for id_ in device_ids]
-    args.gpu = args.device_ids[0]
+    if args.use_gpu and args.use_multi_gpu:
+        args.dvices = args.devices.replace(' ', '')
+        device_ids = args.devices.split(',')
+        args.device_ids = [int(id_) for id_ in device_ids]
+        args.gpu = args.device_ids[0]
 
-print('Args in experiment:')
-print(args)
+    print('Args in experiment:')
+    print(args)
 
-Exp = Exp_Main
+    Exp = Exp_Main
 
-if args.is_training:
-    for ii in range(args.itr):
-        # setting record of experiments
-        setting = '{}_{}_{}_ft{}_sl{}_ll{}_pl{}_dm{}_nh{}_el{}_dl{}_df{}_fc{}_eb{}_dt{}_{}_{}'.format(
-            args.model_id,
-            args.model,
-            args.data,
-            args.features,
-            args.seq_len,
-            args.label_len,
-            args.pred_len,
-            args.d_model,
-            args.n_heads,
-            args.e_layers,
-            args.d_layers,
-            args.d_ff,
-            args.factor,
-            args.embed,
-            args.distil,
-            args.des, ii)
+    if args.is_training:
+        for ii in range(args.itr):
+            # setting record of experiments
+            setting = '{}_{}_{}_ft{}_sl{}_ll{}_pl{}_dm{}_nh{}_el{}_dl{}_df{}_fc{}_eb{}_dt{}_{}_{}'.format(
+                args.model_id,
+                args.model,
+                args.data,
+                args.features,
+                args.seq_len,
+                args.label_len,
+                args.pred_len,
+                args.d_model,
+                args.n_heads,
+                args.e_layers,
+                args.d_layers,
+                args.d_ff,
+                args.factor,
+                args.embed,
+                args.distil,
+                args.des, ii)
+
+            exp = Exp(args)  # set experiments
+            print('>>>>>>>start training : {}>>>>>>>>>>>>>>>>>>>>>>>>>>'.format(setting))
+            exp.train(setting)
+
+            if not args.train_only:
+                print('>>>>>>>testing : {}<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'.format(setting))
+                exp.test(setting)
+
+            if args.do_predict:
+                print('>>>>>>>predicting : {}<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'.format(setting))
+                exp.predict(setting, True)
+
+            torch.cuda.empty_cache()
+    else:
+        ii = 0
+        setting = '{}_{}_{}_ft{}_sl{}_ll{}_pl{}_dm{}_nh{}_el{}_dl{}_df{}_fc{}_eb{}_dt{}_{}_{}'.format(args.model_id,
+                                                                                                      args.model,
+                                                                                                      args.data,
+                                                                                                      args.features,
+                                                                                                      args.seq_len,
+                                                                                                      args.label_len,
+                                                                                                      args.pred_len,
+                                                                                                      args.d_model,
+                                                                                                      args.n_heads,
+                                                                                                      args.e_layers,
+                                                                                                      args.d_layers,
+                                                                                                      args.d_ff,
+                                                                                                      args.factor,
+                                                                                                      args.embed,
+                                                                                                      args.distil,
+                                                                                                      args.des, ii)
 
         exp = Exp(args)  # set experiments
-        print('>>>>>>>start training : {}>>>>>>>>>>>>>>>>>>>>>>>>>>'.format(setting))
-        exp.train(setting)
-
-        if not args.train_only:
-            print('>>>>>>>testing : {}<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'.format(setting))
-            exp.test(setting)
 
         if args.do_predict:
             print('>>>>>>>predicting : {}<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'.format(setting))
             exp.predict(setting, True)
-
+        else:
+            print('>>>>>>>testing : {}<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'.format(setting))
+            exp.test(setting, test=1)
         torch.cuda.empty_cache()
-else:
-    ii = 0
-    setting = '{}_{}_{}_ft{}_sl{}_ll{}_pl{}_dm{}_nh{}_el{}_dl{}_df{}_fc{}_eb{}_dt{}_{}_{}'.format(args.model_id,
-                                                                                                  args.model,
-                                                                                                  args.data,
-                                                                                                  args.features,
-                                                                                                  args.seq_len,
-                                                                                                  args.label_len,
-                                                                                                  args.pred_len,
-                                                                                                  args.d_model,
-                                                                                                  args.n_heads,
-                                                                                                  args.e_layers,
-                                                                                                  args.d_layers,
-                                                                                                  args.d_ff,
-                                                                                                  args.factor,
-                                                                                                  args.embed,
-                                                                                                  args.distil,
-                                                                                                  args.des, ii)
-
-    exp = Exp(args)  # set experiments
-
-    if args.do_predict:
-        print('>>>>>>>predicting : {}<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'.format(setting))
-        exp.predict(setting, True)
-    else:
-        print('>>>>>>>testing : {}<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<'.format(setting))
-        exp.test(setting, test=1)
-    torch.cuda.empty_cache()
