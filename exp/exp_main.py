@@ -1,6 +1,6 @@
 from data_provider.data_factory import data_provider
 from exp.exp_basic import Exp_Basic
-from models import Informer, Autoformer, Transformer, DLinear, Linear, NLinear
+from models import Autoformer, DLinear, DLinear_A, DLinear_B, Informer, Linear, MS_MixLinear, NLinear, RLinear, Transformer
 from utils.tools import EarlyStopping, adjust_learning_rate, visual, test_params_flop
 from utils.metrics import metric
 
@@ -29,8 +29,12 @@ class Exp_Main(Exp_Basic):
             'Transformer': Transformer,
             'Informer': Informer,
             'DLinear': DLinear,
+            'DLinear_A': DLinear_A,
+            'DLinear_B': DLinear_B,
+            'MS_MixLinear': MS_MixLinear,
             'NLinear': NLinear,
             'Linear': Linear,
+            'RLinear': RLinear,
         }
         model = model_dict[self.args.model].Model(self.args).float()
 
