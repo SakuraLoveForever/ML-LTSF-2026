@@ -1,0 +1,75 @@
+Args in experiment:
+Namespace(is_training=1, train_only=False, model_id='ETTh1_336_96', model='Linear', data='ETTh1', root_path='./dataset/', data_path='ETTh1.csv', features='M', target='OT', freq='h', checkpoints='./checkpoints/', seq_len=336, label_len=48, pred_len=96, individual=False, embed_type=0, enc_in=7, dec_in=7, c_out=7, d_model=512, n_heads=8, e_layers=2, d_layers=1, d_ff=2048, moving_avg=25, factor=1, distil=True, dropout=0.05, embed='timeF', activation='gelu', output_attention=False, do_predict=False, num_workers=0, itr=1, train_epochs=10, batch_size=32, patience=3, learning_rate=0.005, des='test', loss='mse', lradj='type1', use_amp=False, use_gpu=False, gpu=0, use_multi_gpu=False, devices='0,1,2,3', test_flop=False)
+Use CPU
+params:32352
+>>>>>>>start training : ETTh1_336_96_Linear_ETTh1_ftM_sl336_ll48_pl96_dm512_nh8_el2_dl1_df2048_fc1_ebtimeF_dtTrue_test_0>>>>>>>>>>>>>>>>>>>>>>>>>>
+train 8209
+val 2785
+test 2785
+	iters: 100, epoch: 1 | loss: 0.3898651
+	speed: 0.0055s/iter; left time: 13.4959s
+	iters: 200, epoch: 1 | loss: 0.4141589
+	speed: 0.0006s/iter; left time: 1.3000s
+Epoch: 1 cost time: 0.1582469940185547
+Epoch: 1, Steps: 256 | Train Loss: 0.3957549 Vali Loss: 0.6979442 Test Loss: 0.3983513
+Validation loss decreased (inf --> 0.697944).  Saving model ...
+Updating learning rate to 0.005
+	iters: 100, epoch: 2 | loss: 0.3386285
+	speed: 0.0014s/iter; left time: 3.1939s
+	iters: 200, epoch: 2 | loss: 0.4112397
+	speed: 0.0005s/iter; left time: 1.1230s
+Epoch: 2 cost time: 0.13616204261779785
+Epoch: 2, Steps: 256 | Train Loss: 0.3664974 Vali Loss: 0.7275660 Test Loss: 0.3975096
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.0025
+	iters: 100, epoch: 3 | loss: 0.3724873
+	speed: 0.0014s/iter; left time: 2.7375s
+	iters: 200, epoch: 3 | loss: 0.3255341
+	speed: 0.0005s/iter; left time: 0.9992s
+Epoch: 3 cost time: 0.13884902000427246
+Epoch: 3, Steps: 256 | Train Loss: 0.3481917 Vali Loss: 0.6669349 Test Loss: 0.3877716
+Validation loss decreased (0.697944 --> 0.666935).  Saving model ...
+Updating learning rate to 0.00125
+	iters: 100, epoch: 4 | loss: 0.3998199
+	speed: 0.0014s/iter; left time: 2.3705s
+	iters: 200, epoch: 4 | loss: 0.2926248
+	speed: 0.0005s/iter; left time: 0.8466s
+Epoch: 4 cost time: 0.13754868507385254
+Epoch: 4, Steps: 256 | Train Loss: 0.3395163 Vali Loss: 0.6679826 Test Loss: 0.3792909
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.000625
+	iters: 100, epoch: 5 | loss: 0.3781788
+	speed: 0.0014s/iter; left time: 2.0387s
+	iters: 200, epoch: 5 | loss: 0.3610319
+	speed: 0.0005s/iter; left time: 0.6838s
+Epoch: 5 cost time: 0.13461804389953613
+Epoch: 5, Steps: 256 | Train Loss: 0.3356081 Vali Loss: 0.6479252 Test Loss: 0.3759727
+Validation loss decreased (0.666935 --> 0.647925).  Saving model ...
+Updating learning rate to 0.0003125
+	iters: 100, epoch: 6 | loss: 0.3562376
+	speed: 0.0014s/iter; left time: 1.6910s
+	iters: 200, epoch: 6 | loss: 0.3381203
+	speed: 0.0005s/iter; left time: 0.5795s
+Epoch: 6 cost time: 0.1390211582183838
+Epoch: 6, Steps: 256 | Train Loss: 0.3333824 Vali Loss: 0.6748930 Test Loss: 0.3744135
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.00015625
+	iters: 100, epoch: 7 | loss: 0.3738506
+	speed: 0.0014s/iter; left time: 1.2976s
+	iters: 200, epoch: 7 | loss: 0.3365894
+	speed: 0.0005s/iter; left time: 0.4378s
+Epoch: 7 cost time: 0.13721203804016113
+Epoch: 7, Steps: 256 | Train Loss: 0.3323569 Vali Loss: 0.6561108 Test Loss: 0.3729811
+EarlyStopping counter: 2 out of 3
+Updating learning rate to 7.8125e-05
+	iters: 100, epoch: 8 | loss: 0.3085645
+	speed: 0.0014s/iter; left time: 0.9122s
+	iters: 200, epoch: 8 | loss: 0.3337332
+	speed: 0.0005s/iter; left time: 0.2757s
+Epoch: 8 cost time: 0.12646007537841797
+Epoch: 8, Steps: 256 | Train Loss: 0.3313872 Vali Loss: 0.6513237 Test Loss: 0.3729388
+EarlyStopping counter: 3 out of 3
+Early stopping
+>>>>>>>testing : ETTh1_336_96_Linear_ETTh1_ftM_sl336_ll48_pl96_dm512_nh8_el2_dl1_df2048_fc1_ebtimeF_dtTrue_test_0<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+test 2785
+mse:0.37474915385246277, mae:0.3967040181159973
