@@ -5,11 +5,6 @@ from exp.exp_main import Exp_Main
 import random
 import numpy as np
 
-fix_seed = 2021
-random.seed(fix_seed)
-torch.manual_seed(fix_seed)
-np.random.seed(fix_seed)
-
 parser = argparse.ArgumentParser(description='Autoformer & Transformer family for Time Series Forecasting')
 
 # basic config
@@ -18,6 +13,7 @@ parser.add_argument('--train_only', type=bool, required=False, default=False, he
 parser.add_argument('--model_id', type=str, required=True, default='test', help='model id')
 parser.add_argument('--model', type=str, required=True, default='Autoformer',
                     help='model name: Autoformer, Informer, Transformer, DLinear, DLinear_A, DLinear_B, MS_MixLinear, NLinear, Linear, RLinear')
+parser.add_argument('--seed', type=int, default=2021, help='random seed')
 
 # data loader
 parser.add_argument('--data', type=str, required=True, default='ETTm1', help='dataset type')
@@ -92,11 +88,20 @@ parser.add_argument('--test_flop', action='store_true', default=False, help='See
 if __name__ == '__main__':
     args = parser.parse_args()
 
+    fix_seed = args.seed
+    random.seed(fix_seed)
+    torch.manual_seed(fix_seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(fix_seed)
+    np.random.seed(fix_seed)
+
     if args.model == 'DLinear_B' and not args.use_chmix:
         args.des += '_no_chmix'
     if args.model == 'MS_MixLinear':
         a_flags = (args.use_revin, args.use_multiscale, args.use_freq_filter)
         args.des += '_a' + ''.join(str(int(bool(flag))) for flag in a_flags) + f'_b{args.use_chmix}'
+    if args.seed != 2021 and f'_seed{args.seed}' not in args.des:
+        args.des += f'_seed{args.seed}'
 
     args.use_gpu = True if torch.cuda.is_available() and args.use_gpu else False
 
