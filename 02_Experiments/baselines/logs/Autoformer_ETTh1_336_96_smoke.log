@@ -1,0 +1,19 @@
+Args in experiment:
+Namespace(is_training=1, train_only=False, model_id='ETTh1_336_96', model='Autoformer', data='ETTh1', root_path='./dataset/', data_path='ETTh1.csv', features='M', target='OT', freq='h', checkpoints='./checkpoints/', seq_len=336, label_len=48, pred_len=96, individual=False, embed_type=0, enc_in=7, dec_in=7, c_out=7, d_model=64, n_heads=8, e_layers=2, d_layers=1, d_ff=128, moving_avg=25, factor=1, distil=True, dropout=0.05, embed='timeF', activation='gelu', output_attention=False, do_predict=False, num_workers=0, itr=1, train_epochs=1, batch_size=32, patience=3, learning_rate=0.0001, des='test', loss='mse', lradj='type1', use_amp=False, use_gpu=False, gpu=0, use_multi_gpu=False, devices='0,1,2,3', test_flop=False)
+Use CPU
+params:120967
+>>>>>>>start training : ETTh1_336_96_Autoformer_ETTh1_ftM_sl336_ll48_pl96_dm64_nh8_el2_dl1_df128_fc1_ebtimeF_dtTrue_test_0>>>>>>>>>>>>>>>>>>>>>>>>>>
+train 8209
+val 2785
+test 2785
+	iters: 100, epoch: 1 | loss: 0.5480378
+	speed: 0.2129s/iter; left time: 33.4313s
+	iters: 200, epoch: 1 | loss: 0.4246480
+	speed: 0.2402s/iter; left time: 13.6933s
+Epoch: 1 cost time: 58.8617160320282
+Epoch: 1, Steps: 256 | Train Loss: 0.5103435 Vali Loss: 1.0963277 Test Loss: 0.5097558
+Validation loss decreased (inf --> 1.096328).  Saving model ...
+Updating learning rate to 0.0001
+>>>>>>>testing : ETTh1_336_96_Autoformer_ETTh1_ftM_sl336_ll48_pl96_dm64_nh8_el2_dl1_df128_fc1_ebtimeF_dtTrue_test_0<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+test 2785
+mse:0.5070647597312927, mae:0.48394784331321716

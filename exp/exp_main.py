@@ -33,6 +33,7 @@ class Exp_Main(Exp_Basic):
             'Linear': Linear,
         }
         model = model_dict[self.args.model].Model(self.args).float()
+        print("params:{}".format(sum(p.numel() for p in model.parameters() if p.requires_grad)))
 
         if self.args.use_multi_gpu and self.args.use_gpu:
             model = nn.DataParallel(model, device_ids=self.args.device_ids)

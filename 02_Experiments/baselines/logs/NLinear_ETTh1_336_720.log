@@ -1,0 +1,75 @@
+Args in experiment:
+Namespace(is_training=1, train_only=False, model_id='ETTh1_336_720', model='NLinear', data='ETTh1', root_path='./dataset/', data_path='ETTh1.csv', features='M', target='OT', freq='h', checkpoints='./checkpoints/', seq_len=336, label_len=48, pred_len=720, individual=False, embed_type=0, enc_in=7, dec_in=7, c_out=7, d_model=512, n_heads=8, e_layers=2, d_layers=1, d_ff=2048, moving_avg=25, factor=1, distil=True, dropout=0.05, embed='timeF', activation='gelu', output_attention=False, do_predict=False, num_workers=0, itr=1, train_epochs=10, batch_size=32, patience=3, learning_rate=0.005, des='test', loss='mse', lradj='type1', use_amp=False, use_gpu=False, gpu=0, use_multi_gpu=False, devices='0,1,2,3', test_flop=False)
+Use CPU
+params:242640
+>>>>>>>start training : ETTh1_336_720_NLinear_ETTh1_ftM_sl336_ll48_pl720_dm512_nh8_el2_dl1_df2048_fc1_ebtimeF_dtTrue_test_0>>>>>>>>>>>>>>>>>>>>>>>>>>
+train 7585
+val 2161
+test 2161
+	iters: 100, epoch: 1 | loss: 0.6262224
+	speed: 0.0081s/iter; left time: 18.3722s
+	iters: 200, epoch: 1 | loss: 0.6218864
+	speed: 0.0025s/iter; left time: 5.3832s
+Epoch: 1 cost time: 0.5886406898498535
+Epoch: 1, Steps: 237 | Train Loss: 0.6387278 Vali Loss: 1.4973992 Test Loss: 0.4835611
+Validation loss decreased (inf --> 1.497399).  Saving model ...
+Updating learning rate to 0.005
+	iters: 100, epoch: 2 | loss: 0.6320050
+	speed: 0.0045s/iter; left time: 9.1735s
+	iters: 200, epoch: 2 | loss: 0.6436834
+	speed: 0.0023s/iter; left time: 4.4764s
+Epoch: 2 cost time: 0.5476527214050293
+Epoch: 2, Steps: 237 | Train Loss: 0.6089315 Vali Loss: 1.5285937 Test Loss: 0.4807955
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.0025
+	iters: 100, epoch: 3 | loss: 0.6565650
+	speed: 0.0052s/iter; left time: 9.2905s
+	iters: 200, epoch: 3 | loss: 0.5562792
+	speed: 0.0025s/iter; left time: 4.3082s
+Epoch: 3 cost time: 0.6080288887023926
+Epoch: 3, Steps: 237 | Train Loss: 0.5852772 Vali Loss: 1.4620779 Test Loss: 0.4566725
+Validation loss decreased (1.497399 --> 1.462078).  Saving model ...
+Updating learning rate to 0.00125
+	iters: 100, epoch: 4 | loss: 0.6098015
+	speed: 0.0048s/iter; left time: 7.4723s
+	iters: 200, epoch: 4 | loss: 0.5807368
+	speed: 0.0023s/iter; left time: 3.3428s
+Epoch: 4 cost time: 0.5406429767608643
+Epoch: 4, Steps: 237 | Train Loss: 0.5761677 Vali Loss: 1.4525617 Test Loss: 0.4509172
+Validation loss decreased (1.462078 --> 1.452562).  Saving model ...
+Updating learning rate to 0.000625
+	iters: 100, epoch: 5 | loss: 0.5348192
+	speed: 0.0047s/iter; left time: 6.1804s
+	iters: 200, epoch: 5 | loss: 0.5641093
+	speed: 0.0024s/iter; left time: 2.9512s
+Epoch: 5 cost time: 0.5538933277130127
+Epoch: 5, Steps: 237 | Train Loss: 0.5696033 Vali Loss: 1.4325078 Test Loss: 0.4422279
+Validation loss decreased (1.452562 --> 1.432508).  Saving model ...
+Updating learning rate to 0.0003125
+	iters: 100, epoch: 6 | loss: 0.6370214
+	speed: 0.0049s/iter; left time: 5.3328s
+	iters: 200, epoch: 6 | loss: 0.5754436
+	speed: 0.0026s/iter; left time: 2.5589s
+Epoch: 6 cost time: 0.6082229614257812
+Epoch: 6, Steps: 237 | Train Loss: 0.5670755 Vali Loss: 1.4356303 Test Loss: 0.4414133
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.00015625
+	iters: 100, epoch: 7 | loss: 0.5755270
+	speed: 0.0051s/iter; left time: 4.3339s
+	iters: 200, epoch: 7 | loss: 0.5919095
+	speed: 0.0026s/iter; left time: 1.9380s
+Epoch: 7 cost time: 0.5861189365386963
+Epoch: 7, Steps: 237 | Train Loss: 0.5653761 Vali Loss: 1.4332409 Test Loss: 0.4378057
+EarlyStopping counter: 2 out of 3
+Updating learning rate to 7.8125e-05
+	iters: 100, epoch: 8 | loss: 0.5063735
+	speed: 0.0046s/iter; left time: 2.8277s
+	iters: 200, epoch: 8 | loss: 0.5250202
+	speed: 0.0024s/iter; left time: 1.2247s
+Epoch: 8 cost time: 0.5810291767120361
+Epoch: 8, Steps: 237 | Train Loss: 0.5645859 Vali Loss: 1.4328015 Test Loss: 0.4381045
+EarlyStopping counter: 3 out of 3
+Early stopping
+>>>>>>>testing : ETTh1_336_720_NLinear_ETTh1_ftM_sl336_ll48_pl720_dm512_nh8_el2_dl1_df2048_fc1_ebtimeF_dtTrue_test_0<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+test 2161
+mse:0.4411715865135193, mae:0.45375242829322815
