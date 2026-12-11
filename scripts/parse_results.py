@@ -23,7 +23,9 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from run_benchmark import (DATA, HORIZONS, SEEDS, SEQ_LENS, ABLATION_ARMS,  # noqa: E402
-                           EFFICIENCY_EPOCHS, MAIN_MODELS, SWITCH_GRID, build_matrix)
+                           EFFICIENCY_EPOCHS, IDLE_MEMORY_HEADROOM_MB,
+                           IDLE_UTILIZATION_PCT, MAIN_MODELS, SWITCH_GRID,
+                           build_matrix)
 
 FIELDS = ["run_id", "phase", "arm", "model", "arch", "revin", "ms", "ff", "chmix",
           "freq_loss", "freq_loss_weight", "dataset", "seq_len", "pred_len", "seed",
@@ -198,7 +200,11 @@ def sheet_efficiency(rows):
     for row in sorted(rows, key=lambda r: (r["model"], r["dataset"], r["pred_len"])):
         if row["phase"] not in ("main", "efficiency") or row["status"] != "completed":
             continue
-        samples = [num(row["gpu_utilization_pct"]),
+        A probe run is only started when the card is idle, and a run whose
+    card was busy again afterwards is measured again instead of being
+    reported, so every row of this sheet was taken on the card alone.
+    """
+    samples = [num(row["gpu_utilization_pct"]),
                    num(row["gpu_utilization_pct_end"])]
         samples = [v for v in samples if v is not None]
         busy = "yes" if (samples and max(samples) >= 20) else ("no" if samples else "")
@@ -340,6 +346,12 @@ def sheet_notes(rows, extra=None):
         ["timing caveat", "the accuracy sweep shares the card between models, so its "
                           "s_per_epoch is inflated; only the serial efficiency sheet is "
                           "used for the cross-model efficiency comparison"],
+        ["efficiency probe gate", "before every probe run the driver waits until the card "
+                                  "is quiet: utilization at most {} percent and at least {} "
+                                  "MiB of free VRAM; a probe whose card was busy again "
+                                  "afterwards is measured again instead of being reported"
+                                  .format(IDLE_UTILIZATION_PCT,
+                                          IDLE_MEMORY_HEADROOM_MB)],
         ["vram", "peak_vram_mb is torch max_memory_allocated; reserved adds the caching allocator"],
         ["individual", "shared weights across channels (individual=0) for every model"],
         ["hardware", json.dumps(hardware, ensure_ascii=False)],

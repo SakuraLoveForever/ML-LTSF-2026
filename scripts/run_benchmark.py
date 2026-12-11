@@ -66,6 +66,26 @@ AUTO_BS = 32
 # index with the accuracy runs, so it cannot reuse their numbers.
 EFFICIENCY_EPOCHS = 2
 
+# Seconds to wait before the end-of-run GPU snapshot is taken.  nvidia-smi
+# reports the utilization of the last sampling window, so a snapshot taken
+# immediately after the training process exited still shows that process'
+# own tail; half a second later the card is back at the idle baseline.
+GPU_SETTLE_SECONDS = 2.0
+
+# The efficiency probe is a timing measurement: it is only valid on a card
+# that nothing else is using.  Before every probe run the driver waits until
+# the card is quiet, so a game or another application cannot silently inflate
+# the epoch times that the cross-model comparison is built on.
+IDLE_UTILIZATION_PCT = 10
+# At least this much VRAM has to stay free, otherwise the transformer arm
+# competes with the other application for memory and can fail outright.
+IDLE_MEMORY_HEADROOM_MB = 4000
+# A probe whose card was busy at the start or at the end was measured under
+# contention; it is measured again instead of being reported.
+CONTENDED_UTILIZATION_PCT = 20
+# How long a single probe run waits for the card to become quiet.
+IDLE_WAIT_SECONDS = 900
+
 # Main comparison models, cheapest first so an interrupted sweep still leaves
 # complete per-model rows in the summary table.
 MAIN_MODELS = ("Linear", "DLinear", "NLinear", "RLinear", "MS_MixLinear", "Autoformer")
@@ -313,14 +333,23 @@ def hardware_info():
     return info
 
 
-def gpu_context():
+def gpu_context(settle=0.0):
     """Snapshot of what else was using the card while a run was timed.
 
     protocol.md requires the cross-model efficiency comparison to be measured
     on the same hardware under the same run settings.  When another process
     shares the GPU the epoch times are inflated, so the state of the card is
     recorded next to every measurement instead of being assumed.
+
+    nvidia-smi reports the utilization of the last sampling window, so a
+    snapshot taken right after the training process exited still shows that
+    process' own tail (measured: 99 percent a moment after exit, back to the
+    idle baseline half a second later).  Reading that as contention would
+    mark every run as "the card was busy" even when the run was the only
+    thing on it.  settle waits for that tail to disappear before sampling.
     """
+    if settle > 0:
+        time.sleep(settle)
     context = {}
     try:
         out = subprocess.check_output(
@@ -344,6 +373,77 @@ def gpu_context():
     except Exception:
         pass
     return context
+
+
+def gpu_snapshot():
+    """Utilization and memory of the card at this moment."""
+    snapshot = {}
+    try:
+        out = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total",
+             "--format=csv,noheader,nounits"], text=True, timeout=15).strip()
+        parts = [p.strip() for p in out.split(",")]
+        snapshot["utilization_pct"] = int(parts[0])
+        snapshot["memory_used_mb"] = int(parts[1])
+        snapshot["memory_total_mb"] = int(parts[2])
+    except Exception:
+        pass
+    return snapshot
+
+
+def card_is_idle(snapshot=None):
+    """True when nothing else is using the card.
+
+    Two conditions have to hold: the card is not busy any more and enough
+    VRAM is free for the next run.  A missing reading is never read as
+    idle: without a measurement there is no way to tell a free card from a
+    busy one, and a wrong "idle" would silently produce timings that
+    cannot be compared with the other models.
+    """
+    if snapshot is None:
+        snapshot = gpu_snapshot()
+    utilization = snapshot.get("utilization_pct")
+    if utilization is None:
+        return False
+    if utilization > IDLE_UTILIZATION_PCT:
+        return False
+    used = snapshot.get("memory_used_mb")
+    total = snapshot.get("memory_total_mb")
+    if used is not None and total is not None:
+        if total - used < IDLE_MEMORY_HEADROOM_MB:
+            return False
+    return True
+
+
+def wait_for_idle_gpu(timeout=IDLE_WAIT_SECONDS, poll=15, label=""):
+    """Block until the card is quiet enough to take a timing measurement.
+
+    Returns (idle, waited_seconds).  When the timeout expires the card was
+    never quiet, and the caller must not measure anything: an epoch time
+    taken while another application uses the GPU cannot be compared with
+    the other models.
+    """
+    deadline = time.time() + timeout
+    waited = 0.0
+    reported = -1.0
+    while True:
+        snapshot = gpu_snapshot()
+        if card_is_idle(snapshot):
+            if waited:
+                print("gpu idle after {:.0f}s{}".format(
+                    waited, (" for " + label) if label else ""), flush=True)
+            return True, round(waited, 1)
+        if time.time() >= deadline:
+            print("gpu still busy after {:.0f}s{}: {}".format(
+                waited, (" for " + label) if label else "",
+                json.dumps(snapshot)), flush=True)
+            return False, round(waited, 1)
+        if waited - reported >= 60:
+            reported = waited
+            print("waiting for an idle gpu: {}".format(
+                json.dumps(snapshot)), flush=True)
+        time.sleep(poll)
+        waited += poll
 
 
 def source_fingerprint():
@@ -410,8 +510,22 @@ def write_reuse_meta(spec, source, out_root, fingerprint, hardware):
     return meta
 
 
+def store_entry(index, index_path, sig, entry, lock=None):
+    """Write one run into the index, serialized when workers share it."""
+    if lock is None:
+        index[sig] = entry
+        index_path.write_text(json.dumps(index, indent=1), encoding="utf-8")
+    else:
+        # Parallel workers share one index; the lock keeps a completed entry
+        # from being overwritten by a racing writer.
+        with lock:
+            index[sig] = entry
+            index_path.write_text(json.dumps(index, indent=1), encoding="utf-8")
+
+
 def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
-            fingerprint=None, hardware=None, lock=None):
+            fingerprint=None, hardware=None, lock=None, abort_event=None,
+            idle_wait=IDLE_WAIT_SECONDS):
     work = out_root / spec["run_id"]
     log_path = work / "run.log"
     checkpoints = work / "checkpoints"
@@ -440,6 +554,34 @@ def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
         return "reused", meta
 
     work.mkdir(parents=True, exist_ok=True)
+
+    if spec.get("phase") == "efficiency":
+        # The efficiency sheet compares epoch times across models, so a
+        # measurement is only valid while the card belongs to this run alone.
+        idle, waited = wait_for_idle_gpu(timeout=idle_wait,
+                                         label=spec["run_id"])
+        if not idle:
+            # Nothing is measured on a busy card: the row is recorded as
+            # skipped so that the next pass measures it again.
+            if abort_event is not None:
+                abort_event.set()
+            meta = dict(spec)
+            meta.update(status="skipped_busy", returncode=-1,
+                        reason="the card was busy, the run was not measured",
+                        idle_wait_seconds=waited, wall_seconds=0.0,
+                        log=str(log_path), config=str(work / "config.json"),
+                        work=str(work),
+                        finished_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+            meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+            store_entry(index, index_path, sig, dict(
+                run_id=spec["run_id"], log=str(log_path), meta=str(meta_path),
+                work=str(work), status="skipped_busy", mse="", mae="",
+                params="", epochs_run=0, seconds_per_epoch="", best_epoch="",
+                best_vali_loss="", peak_vram_mb="", peak_vram_reserved_mb="",
+                wall_seconds=0.0, cmd=[], config=str(work / "config.json"),
+                artifacts={}), lock=lock)
+            return "skipped_busy", meta
+
     cmd = build_command(spec, root_path, checkpoints)
     # Per-batch PDF plots are skipped for speed; prediction arrays are kept
     # only for the headline configurations that member 6 needs for plotting.
@@ -448,7 +590,9 @@ def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
                LTSF_SAVE_ARRAYS="1" if spec.get("save_arrays") else "0")
 
     started = time.time()
-    gpu_state = gpu_context()
+    # The start snapshot can still see the tail of the previous run (the
+    # probe runs serially), so it waits for the same settle period.
+    gpu_state = gpu_context(settle=GPU_SETTLE_SECONDS)
     status, returncode = "failed", -1
     try:
         with log_path.open("w", encoding="utf-8", errors="replace") as log:
@@ -481,6 +625,18 @@ def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
     best_epoch = re.search(r"^best_epoch:(\d+)", text, re.M)
     best_vali = re.search(r"^best_vali_loss:([\d.]+)", text, re.M)
 
+    gpu_context_end = gpu_context(settle=GPU_SETTLE_SECONDS)
+    contended = False
+    if spec.get("phase") == "efficiency":
+        # Our own tail is gone after the settle period, so a card that is
+        # still busy belongs to somebody else: the timing of this run is
+        # not comparable and the row is measured again on the next pass.
+        contended = any(value is not None and value > CONTENDED_UTILIZATION_PCT
+                        for value in (gpu_state.get("utilization_pct"),
+                                      gpu_context_end.get("utilization_pct")))
+        if contended and status == "completed":
+            status = "contended"
+
     meta = dict(
         spec, status=status, returncode=returncode, wall_seconds=round(wall, 2),
         mse=float(mse.group(1)) if mse else "",
@@ -501,7 +657,8 @@ def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
         source_fingerprint=fingerprint,
         hardware=hardware,
         gpu_context=gpu_state,
-        gpu_context_end=gpu_context(),
+        gpu_context_end=gpu_context_end,
+        contended=contended,
         finished_at=time.strftime("%Y-%m-%d %H:%M:%S"),
     )
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -515,15 +672,7 @@ def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
                  peak_vram_reserved_mb=meta["peak_vram_reserved_mb"],
                  wall_seconds=meta["wall_seconds"], cmd=cmd,
                  config=str(config_path), artifacts=meta["artifacts"])
-    if lock is None:
-        index[sig] = entry
-        index_path.write_text(json.dumps(index, indent=1), encoding="utf-8")
-    else:
-        # Parallel workers share one index; the lock keeps a completed entry
-        # from being overwritten by a racing writer.
-        with lock:
-            index[sig] = entry
-            index_path.write_text(json.dumps(index, indent=1), encoding="utf-8")
+    store_entry(index, index_path, sig, entry, lock=lock)
     return status, meta
 
 
@@ -546,6 +695,9 @@ def main():
     parser.add_argument("--workers", type=int, default=1,
                         help="concurrent training processes; Autoformer always "
                              "runs alone because it needs about 2 GB of VRAM")
+    parser.add_argument("--idle-wait-seconds", type=float, default=IDLE_WAIT_SECONDS,
+                        help="how long a probe waits for the card to become "
+                             "idle before it gives up")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -575,6 +727,7 @@ def main():
     started = time.time()
     counts = {"completed": 0, "failed": 0, "timeout": 0, "reused": 0, "budget": 0}
     lock = threading.Lock()
+    abort_busy = threading.Event()
 
     # The matrix contains 592 table slots but only 464 distinct computations.
     # Grouping by signature before scheduling guarantees that a computation is
@@ -604,14 +757,30 @@ def main():
     print("groups: {} total, {} to execute".format(len(groups), len(pending)),
           flush=True)
 
+    if args.phase == "efficiency" and pending:
+        # The whole point of this phase is a timing comparison between
+        # models, so the card has to be free before the first probe starts.
+        idle, waited = wait_for_idle_gpu(timeout=args.idle_wait_seconds,
+                                         label="the efficiency phase")
+        if not idle:
+            print("GPU_BUSY: the efficiency phase needs an idle card, "
+                  "nothing was measured", flush=True)
+            return 4
+
     def execute_group(item):
         sig, members = item
         canonical = members[0]
         if args.max_seconds and (time.time() - started) > args.max_seconds:
             return "budget", {}, canonical
+        if abort_busy.is_set():
+            # The card turned busy during the phase: the remaining probes
+            # are not measured, they wait for the next pass.
+            return "skipped_busy", {}, canonical
         status, meta = run_one(canonical, out_root, Path(args.dataset_root),
                                index_path, index, timeout=args.timeout,
-                               fingerprint=fingerprint, hardware=hardware, lock=lock)
+                               fingerprint=fingerprint, hardware=hardware, lock=lock,
+                               abort_event=abort_busy,
+                               idle_wait=args.idle_wait_seconds)
         if status == "completed":
             for member in members[1:]:
                 write_reuse_meta(member, meta, out_root, fingerprint, hardware)
@@ -654,6 +823,11 @@ def main():
 
     print(json.dumps(counts, indent=1))
     print("elapsed {:.1f} min".format((time.time() - started) / 60.0))
+    if args.phase == "efficiency" and (counts.get("skipped_busy")
+                                        or counts.get("contended")):
+        print("the efficiency phase has rows that were not measured on an "
+              "idle card; run it again to measure them", flush=True)
+        return 4
     return 0
 
 
