@@ -333,14 +333,13 @@ def sheet_notes(rows, extra=None):
                          "last epoch as the steady-state value"],
         ["efficiency probe", "the efficiency phase trains every model for "
                              "{} epochs on an otherwise idle card, in its own runs root, "
-                             "and only those runs feed the efficiency sheet"
+                             "and only those runs feed the efficiency sheet; "
+                             "s_per_epoch_last is the steady-state epoch, the first "
+                             "epoch still contains the CUDA warm-up"
                              .format(EFFICIENCY_EPOCHS)],
         ["timing caveat", "the accuracy sweep shares the card between models, so its "
                           "s_per_epoch is inflated; only the serial efficiency sheet is "
                           "used for the cross-model efficiency comparison"],
-        ["efficiency probe", "the efficiency phase trains every model for 2 epochs on an "
-                             "otherwise idle card; s_per_epoch_last is the steady-state "
-                             "epoch, the first epoch still contains the CUDA warm-up"],
         ["vram", "peak_vram_mb is torch max_memory_allocated; reserved adds the caching allocator"],
         ["individual", "shared weights across channels (individual=0) for every model"],
         ["hardware", json.dumps(hardware, ensure_ascii=False)],
@@ -427,18 +426,19 @@ def main():
                   "while the card was shared".format(args.efficiency_root),
                   file=sys.stderr)
 
+    efficiency_rows = sheet_efficiency(eff_rows)
     sheets = {
         "main": sheet_main(rows),
         "ablation": sheet_ablation(rows),
         "multi_seed": sheet_seeds(rows),
         "sensitivity": sheet_sensitivity(rows),
         "freq_loss": sheet_freq_loss(rows),
-        "efficiency": sheet_efficiency(eff_rows),
+        "efficiency": efficiency_rows,
         "handoff": sheet_handoff(rows),
         "coverage": sheet_coverage(rows),
         "notes": sheet_notes(rows, extra=[
             ("efficiency source", eff_source),
-            ("efficiency rows measured", len(eff_rows)),
+            ("efficiency rows in sheet", len(efficiency_rows[1])),
             ("efficiency rows expected",
              len(MAIN_MODELS) * len(DATA) * len(HORIZONS)),
         ]),
