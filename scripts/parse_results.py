@@ -195,16 +195,15 @@ def sheet_efficiency(rows):
     the CUDA warm-up.  The two gpu columns record the load of the card at the
     start and at the end of the run, so a measurement that was taken while
     something else used the GPU can be recognised instead of trusted.
+    A probe run is only started when the card is idle, and a run whose card
+    was busy again afterwards is measured again instead of being reported,
+    so every row of this sheet was taken on the card alone.
     """
     out = []
     for row in sorted(rows, key=lambda r: (r["model"], r["dataset"], r["pred_len"])):
         if row["phase"] not in ("main", "efficiency") or row["status"] != "completed":
             continue
-        A probe run is only started when the card is idle, and a run whose
-    card was busy again afterwards is measured again instead of being
-    reported, so every row of this sheet was taken on the card alone.
-    """
-    samples = [num(row["gpu_utilization_pct"]),
+        samples = [num(row["gpu_utilization_pct"]),
                    num(row["gpu_utilization_pct_end"])]
         samples = [v for v in samples if v is not None]
         busy = "yes" if (samples and max(samples) >= 20) else ("no" if samples else "")
