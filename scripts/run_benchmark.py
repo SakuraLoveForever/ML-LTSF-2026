@@ -28,6 +28,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -465,6 +466,31 @@ def source_fingerprint():
     return digest.hexdigest()[:16]
 
 
+def git_revision(repo=None):
+    """Commit id of the tree the run was measured from.
+
+    protocol.md asks for the code revision next to every measurement, so a
+    run can be traced back to the exact code that produced it.  When the
+    sources are a git checkout the commit id is recorded; when they are not,
+    the field stays empty and the source fingerprint identifies the code.
+    """
+    repo = repo or REPO
+    if not (repo / ".git").exists():
+        return ""
+    for candidate in (shutil.which("git"), r"C:\Program Files\Git\cmd\git.exe"):
+        if not candidate:
+            continue
+        try:
+            out = subprocess.check_output([candidate, "rev-parse", "HEAD"],
+                                          cwd=str(repo), text=True,
+                                          timeout=15).strip()
+        except Exception:
+            continue
+        if out:
+            return out
+    return ""
+
+
 def find_artifacts(work):
     artifacts = {}
     for path in (work / "results").glob("*/*.npy"):
@@ -497,7 +523,7 @@ def write_reuse_meta(spec, source, out_root, fingerprint, hardware):
     for field in ("mse", "mae", "params", "epochs_run", "seconds_per_epoch",
                   "best_epoch", "best_vali_loss", "peak_vram_mb",
                   "peak_vram_reserved_mb", "wall_seconds", "cmd", "config",
-                  "artifacts", "log", "work"):
+                  "artifacts", "log", "work", "git_rev"):
         if field in source:
             meta[field] = source[field]
     meta["reused_from"] = source.get("run_id")
@@ -525,7 +551,7 @@ def store_entry(index, index_path, sig, entry, lock=None):
 
 def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
             fingerprint=None, hardware=None, lock=None, abort_event=None,
-            idle_wait=IDLE_WAIT_SECONDS):
+            idle_wait=IDLE_WAIT_SECONDS, revision=None):
     work = out_root / spec["run_id"]
     log_path = work / "run.log"
     checkpoints = work / "checkpoints"
@@ -541,7 +567,7 @@ def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
         for field in ("mse", "mae", "params", "epochs_run", "seconds_per_epoch",
                       "best_epoch", "best_vali_loss", "peak_vram_mb",
                       "peak_vram_reserved_mb", "wall_seconds", "cmd", "config",
-                      "artifacts", "log", "work"):
+                      "artifacts", "log", "work", "git_rev"):
             if field in prior:
                 meta[field] = prior[field]
         meta["reused_from"] = prior.get("run_id")
@@ -655,6 +681,7 @@ def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
         work=str(work),
         artifacts=find_artifacts(work),
         source_fingerprint=fingerprint,
+        git_rev=revision or "",
         hardware=hardware,
         gpu_context=gpu_state,
         gpu_context_end=gpu_context_end,
@@ -720,9 +747,11 @@ def main():
         return 0
 
     fingerprint = source_fingerprint()
+    revision = git_revision()
     hardware = hardware_info()
     print("hardware:", json.dumps(hardware, ensure_ascii=False))
     print("source fingerprint:", fingerprint)
+    print("code revision:", revision or "not a git checkout")
 
     started = time.time()
     counts = {"completed": 0, "failed": 0, "timeout": 0, "reused": 0, "budget": 0}
@@ -780,7 +809,8 @@ def main():
                                index_path, index, timeout=args.timeout,
                                fingerprint=fingerprint, hardware=hardware, lock=lock,
                                abort_event=abort_busy,
-                               idle_wait=args.idle_wait_seconds)
+                               idle_wait=args.idle_wait_seconds,
+                               revision=revision)
         if status == "completed":
             for member in members[1:]:
                 write_reuse_meta(member, meta, out_root, fingerprint, hardware)

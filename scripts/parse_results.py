@@ -32,7 +32,8 @@ FIELDS = ["run_id", "phase", "arm", "model", "arch", "revin", "ms", "ff", "chmix
           "freq", "individual", "lr", "bs", "status", "mse", "mae", "params", "best_epoch",
           "epochs_run", "seconds_per_epoch", "seconds_per_epoch_last",
           "peak_vram_mb", "peak_vram_reserved_mb",
-          "wall_seconds", "reused_from", "source_fingerprint", "log", "config",
+          "wall_seconds", "reused_from", "source_fingerprint", "git_rev",
+          "log", "config", "log_path", "config_path",
           "gpu_utilization_pct", "gpu_memory_used_mb", "gpu_shared",
           "gpu_utilization_pct_end"]
 
@@ -48,8 +49,14 @@ def collect(runs_root):
             continue
         row = {key: meta.get(key, "") for key in FIELDS}
         row["run_id"] = meta.get("run_id", meta_path.parent.name)
+        # The workbook keeps the bare file name in log/config, because
+        # that is what the run directory is called; the full paths stay in
+        # the per-run table, so a run can still be found on disk.
         row["log"] = str(Path(meta.get("log", "")).name)
         row["config"] = str(Path(meta.get("config", "")).name)
+        row["log_path"] = meta.get("log", "")
+        row["config_path"] = meta.get("config", "")
+        row["git_rev"] = meta.get("git_rev", "")
         row["artifacts"] = meta.get("artifacts", {}) or {}
         row["hardware"] = meta.get("hardware", {}) or {}
         gpu = meta.get("gpu_context", {}) or {}
@@ -406,6 +413,10 @@ def main():
     parser.add_argument("--efficiency-extra-root", default=None,
                         help="alias kept for symmetry; the efficiency root is the "
                              "one passed with --efficiency-root")
+    parser.add_argument("--code-revision", default="",
+                        help="commit id of the sources the runs were measured "
+                             "from, used for runs that were measured before the "
+                             "branch was committed")
     args = parser.parse_args()
 
     out_dir = Path(args.out_dir)
@@ -437,6 +448,14 @@ def main():
                   "while the card was shared".format(args.efficiency_root),
                   file=sys.stderr)
 
+    if args.code_revision:
+        for row in rows:
+            if not row.get("git_rev"):
+                row["git_rev"] = args.code_revision
+        for row in eff_rows:
+            if not row.get("git_rev"):
+                row["git_rev"] = args.code_revision
+
     efficiency_rows = sheet_efficiency(eff_rows)
     sheets = {
         "main": sheet_main(rows),
@@ -448,6 +467,13 @@ def main():
         "handoff": sheet_handoff(rows),
         "coverage": sheet_coverage(rows),
         "notes": sheet_notes(rows, extra=[
+            ("code revision", "the accuracy sweep ran before the branch was "
+                              "committed, so its rows carry the branch commit "
+                              "{}, whose measured sources are byte-identical to "
+                              "the ones the sweep ran on; every run also "
+                              "records the content hash of the sources in "
+                              "source_fingerprint"
+                              .format(args.code_revision or "not recorded")),
             ("efficiency source", eff_source),
             ("efficiency rows in sheet", len(efficiency_rows[1])),
             ("efficiency rows expected",
