@@ -77,13 +77,20 @@ GPU_SETTLE_SECONDS = 2.0
 # that nothing else is using.  Before every probe run the driver waits until
 # the card is quiet, so a game or another application cannot silently inflate
 # the epoch times that the cross-model comparison is built on.
-IDLE_UTILIZATION_PCT = 10
+#
+# The two thresholds were calibrated on this machine.  With the desktop alone
+# (window manager, wallpaper, a browser and this app) the card reports 13 to
+# 15 percent utilization, while a game pushes it to 26 percent and up; the
+# idle gate therefore opens below 18 percent and a measurement is discarded
+# above 24 percent.  The desktop stays part of the environment every row was
+# measured in, while a competing application is kept out.
+IDLE_UTILIZATION_PCT = 18
 # At least this much VRAM has to stay free, otherwise the transformer arm
 # competes with the other application for memory and can fail outright.
 IDLE_MEMORY_HEADROOM_MB = 4000
 # A probe whose card was busy at the start or at the end was measured under
 # contention; it is measured again instead of being reported.
-CONTENDED_UTILIZATION_PCT = 20
+CONTENDED_UTILIZATION_PCT = 24
 # How long a single probe run waits for the card to become quiet.
 IDLE_WAIT_SECONDS = 900
 
@@ -254,15 +261,23 @@ def build_matrix(phase, datasets, horizons, models=None, seq_lens=SEQ_LENS, seed
         # so this phase is meant to be executed serially on an idle GPU into
         # its own runs root and then passed to parse_results.py as
         # --efficiency-root.
+        #
+        # The models are measured round by round: for one workload all six
+        # models follow each other, so no model is measured an hour apart
+        # from another and the comparison rests on one measurement window.
+        rounds = OrderedDict()
         for model in MAIN_MODELS:
             cfg = dict(model=model)
             if model == "MS_MixLinear":
                 cfg.update(FULL_SWITCHES)
             for dataset in datasets:
                 for pred_len in horizons:
-                    specs.append(make_spec("efficiency", model, cfg, dataset, 336,
-                                            pred_len, 2021, model=model,
-                                            train_epochs=EFFICIENCY_EPOCHS))
+                    rounds.setdefault((dataset, pred_len), []).append(
+                        make_spec("efficiency", model, cfg, dataset, 336,
+                                  pred_len, 2021, model=model,
+                                  train_epochs=EFFICIENCY_EPOCHS))
+        for key in rounds:
+            specs.extend(rounds[key])
     if phase in ("sensitivity", "all"):
         for model in ("DLinear", "MS_MixLinear"):
             cfg = dict(model=model)
@@ -392,7 +407,7 @@ def gpu_snapshot():
     return snapshot
 
 
-def card_is_idle(snapshot=None):
+def card_is_idle(snapshot=None, max_utilization=IDLE_UTILIZATION_PCT):
     """True when nothing else is using the card.
 
     Two conditions have to hold: the card is not busy any more and enough
@@ -406,7 +421,7 @@ def card_is_idle(snapshot=None):
     utilization = snapshot.get("utilization_pct")
     if utilization is None:
         return False
-    if utilization > IDLE_UTILIZATION_PCT:
+    if utilization > max_utilization:
         return False
     used = snapshot.get("memory_used_mb")
     total = snapshot.get("memory_total_mb")
@@ -416,7 +431,8 @@ def card_is_idle(snapshot=None):
     return True
 
 
-def wait_for_idle_gpu(timeout=IDLE_WAIT_SECONDS, poll=15, label=""):
+def wait_for_idle_gpu(timeout=IDLE_WAIT_SECONDS, poll=15, label="",
+                       max_utilization=IDLE_UTILIZATION_PCT):
     """Block until the card is quiet enough to take a timing measurement.
 
     Returns (idle, waited_seconds).  When the timeout expires the card was
@@ -429,7 +445,7 @@ def wait_for_idle_gpu(timeout=IDLE_WAIT_SECONDS, poll=15, label=""):
     reported = -1.0
     while True:
         snapshot = gpu_snapshot()
-        if card_is_idle(snapshot):
+        if card_is_idle(snapshot, max_utilization):
             if waited:
                 print("gpu idle after {:.0f}s{}".format(
                     waited, (" for " + label) if label else ""), flush=True)
@@ -551,7 +567,9 @@ def store_entry(index, index_path, sig, entry, lock=None):
 
 def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
             fingerprint=None, hardware=None, lock=None, abort_event=None,
-            idle_wait=IDLE_WAIT_SECONDS, revision=None):
+            idle_wait=IDLE_WAIT_SECONDS, revision=None,
+            idle_pct=IDLE_UTILIZATION_PCT,
+            contended_pct=CONTENDED_UTILIZATION_PCT):
     work = out_root / spec["run_id"]
     log_path = work / "run.log"
     checkpoints = work / "checkpoints"
@@ -585,7 +603,8 @@ def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
         # The efficiency sheet compares epoch times across models, so a
         # measurement is only valid while the card belongs to this run alone.
         idle, waited = wait_for_idle_gpu(timeout=idle_wait,
-                                         label=spec["run_id"])
+                                         label=spec["run_id"],
+                                         max_utilization=idle_pct)
         if not idle:
             # Nothing is measured on a busy card: the row is recorded as
             # skipped so that the next pass measures it again.
@@ -657,7 +676,7 @@ def run_one(spec, out_root, root_path, index_path, index, timeout=7200,
         # Our own tail is gone after the settle period, so a card that is
         # still busy belongs to somebody else: the timing of this run is
         # not comparable and the row is measured again on the next pass.
-        contended = any(value is not None and value > CONTENDED_UTILIZATION_PCT
+        contended = any(value is not None and value > contended_pct
                         for value in (gpu_state.get("utilization_pct"),
                                       gpu_context_end.get("utilization_pct")))
         if contended and status == "completed":
@@ -725,6 +744,12 @@ def main():
     parser.add_argument("--idle-wait-seconds", type=float, default=IDLE_WAIT_SECONDS,
                         help="how long a probe waits for the card to become "
                              "idle before it gives up")
+    parser.add_argument("--idle-utilization-pct", type=float,
+                        default=IDLE_UTILIZATION_PCT,
+                        help="utilization at which the card still counts as free")
+    parser.add_argument("--contended-utilization-pct", type=float,
+                        default=CONTENDED_UTILIZATION_PCT,
+                        help="utilization above which a measurement is discarded")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -790,7 +815,8 @@ def main():
         # The whole point of this phase is a timing comparison between
         # models, so the card has to be free before the first probe starts.
         idle, waited = wait_for_idle_gpu(timeout=args.idle_wait_seconds,
-                                         label="the efficiency phase")
+                                         label="the efficiency phase",
+                                         max_utilization=args.idle_utilization_pct)
         if not idle:
             print("GPU_BUSY: the efficiency phase needs an idle card, "
                   "nothing was measured", flush=True)
@@ -810,7 +836,9 @@ def main():
                                fingerprint=fingerprint, hardware=hardware, lock=lock,
                                abort_event=abort_busy,
                                idle_wait=args.idle_wait_seconds,
-                               revision=revision)
+                               revision=revision,
+                               idle_pct=args.idle_utilization_pct,
+                               contended_pct=args.contended_utilization_pct)
         if status == "completed":
             for member in members[1:]:
                 write_reuse_meta(member, meta, out_root, fingerprint, hardware)
