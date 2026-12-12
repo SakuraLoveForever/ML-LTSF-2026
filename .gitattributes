@@ -1,0 +1,8 @@
+# cmd.exe reads a batch file by seeking through it, and a file that has
+# only LF line endings is mis-parsed: long lines get truncated and the
+# arguments after a label are lost.  The Windows wrapper is therefore
+# checked out with CRLF on every platform.
+*.bat text eol=crlf
+
+# The shell wrapper is run by bash and needs LF.
+*.sh text eol=lf

@@ -1,0 +1,60 @@
+{
+  "dataset": "ETTh1",
+  "file": "ETTh1.csv",
+  "loader": "ETTh1",
+  "rows": 17420,
+  "sampling_freq": "h",
+  "enc_in": 7,
+  "features": "M",
+  "variables": [
+    "HUFL",
+    "HULL",
+    "MUFL",
+    "MULL",
+    "LUFL",
+    "LULL",
+    "OT"
+  ],
+  "target": "OT",
+  "channel_count": 7,
+  "split_borders_seq_len_336": {
+    "train": [
+      0,
+      8640
+    ],
+    "val": [
+      8304,
+      11520
+    ],
+    "test": [
+      11184,
+      14400
+    ]
+  },
+  "scaler": {
+    "fit_on": "train split only",
+    "mean": [
+      7.937742245659508,
+      2.0210386567335163,
+      5.079770601157927,
+      0.7461858799957015,
+      2.781762386375555,
+      0.7884531235540096,
+      17.1282616982271
+    ],
+    "std": [
+      5.812749409143771,
+      2.0901046504076,
+      5.518793579036245,
+      1.9263792741329822,
+      1.0235226594952194,
+      0.6302366362251923,
+      9.176491024944335
+    ]
+  },
+  "array_layout": {
+    "pred_npy": "[sample, pred_len, channel]",
+    "true_npy": "[sample, pred_len, channel]",
+    "scale": "standardized; divide by std and add mean for physical units"
+  }
+}
