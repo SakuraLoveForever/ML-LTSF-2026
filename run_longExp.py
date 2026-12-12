@@ -43,6 +43,10 @@ parser.add_argument('--use_revin', type=int, default=1, help='DLinear_A: enable 
 parser.add_argument('--use_multiscale', type=int, default=1, help='DLinear_A: enable multi-scale decomposition (1=on, 0=off)')
 parser.add_argument('--ms_kernels', type=str, default='13,25,49', help='DLinear_A: comma-separated odd kernel sizes for multi-scale moving avg')
 parser.add_argument('--use_freq_filter', type=int, default=1, help='DLinear_A: enable rFFT seasonal denoising filter (1=on, 0=off)')
+parser.add_argument('--use_freq_loss', type=int, choices=(0, 1), default=0,
+                    help='optional FreDF-style frequency-domain loss (1=on, 0=off)')
+parser.add_argument('--freq_loss_weight', type=float, default=0.8,
+                    help='weight of the frequency-domain term in the mixed loss')
 parser.add_argument('--freq_cutoff_ratio', type=float, default=0.5, help='DLinear_A: low-pass frequency cutoff ratio in (0, 1]')
 # Formers 
 parser.add_argument('--embed_type', type=int, default=0, help='0: default 1: value embedding + temporal embedding + positional embedding 2: value embedding + temporal embedding 3: value embedding + positional embedding 4: value embedding')
@@ -100,6 +104,8 @@ if __name__ == '__main__':
     if args.model == 'MS_MixLinear':
         a_flags = (args.use_revin, args.use_multiscale, args.use_freq_filter)
         args.des += '_a' + ''.join(str(int(bool(flag))) for flag in a_flags) + f'_b{args.use_chmix}'
+    if args.use_freq_loss:
+        args.des += '_fl' + str(args.freq_loss_weight).replace('.', 'p')
     if args.seed != 2021 and f'_seed{args.seed}' not in args.des:
         args.des += f'_seed{args.seed}'
 

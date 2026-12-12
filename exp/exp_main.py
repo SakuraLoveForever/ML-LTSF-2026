@@ -55,6 +55,27 @@ class Exp_Main(Exp_Basic):
         criterion = nn.MSELoss()
         return criterion
 
+    def _mixed_loss(self, outputs, batch_y, criterion):
+        """Training objective, optionally mixed with a frequency-domain term.
+
+        With --use_freq_loss 0 this is exactly the upstream time-domain MSE.
+        With --use_freq_loss 1 the objective becomes
+
+            (1 - w) * MSE_time + w * L1_freq
+
+        with L1_freq the mean absolute difference between the rFFT spectra of
+        the forecast and the label, following FreDF (ICLR 2025). The validation
+        loss stays plain MSE so that early stopping and the reported vali loss
+        remain comparable across all arms of the benchmark.
+        """
+        loss = criterion(outputs, batch_y)
+        if not getattr(self.args, 'use_freq_loss', 0):
+            return loss
+        weight = float(getattr(self.args, 'freq_loss_weight', 0.8))
+        freq = torch.fft.rfft(outputs, dim=1) - torch.fft.rfft(batch_y, dim=1)
+        loss_freq = freq.abs().mean()
+        return (1.0 - weight) * loss + weight * loss_freq
+
     def vali(self, vali_data, vali_loader, criterion):
         total_loss = []
         self.model.eval()
@@ -113,8 +134,13 @@ class Exp_Main(Exp_Basic):
 
         time_now = time.time()
 
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
+
         train_steps = len(train_loader)
         early_stopping = EarlyStopping(patience=self.args.patience, verbose=True)
+        best_vali_loss = float('inf')
+        best_epoch = 0
 
         model_optim = self._select_optimizer()
         criterion = self._select_criterion()
@@ -155,7 +181,7 @@ class Exp_Main(Exp_Basic):
                         f_dim = -1 if self.args.features == 'MS' else 0
                         outputs = outputs[:, -self.args.pred_len:, f_dim:]
                         batch_y = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
-                        loss = criterion(outputs, batch_y)
+                        loss = self._mixed_loss(outputs, batch_y, criterion)
                         train_loss.append(loss.item())
                 else:
                     if 'Linear' in self.args.model:
@@ -165,12 +191,12 @@ class Exp_Main(Exp_Basic):
                             outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)[0]
                             
                         else:
-                            outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark, batch_y)
+                            outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
                     # print(outputs.shape,batch_y.shape)
                     f_dim = -1 if self.args.features == 'MS' else 0
                     outputs = outputs[:, -self.args.pred_len:, f_dim:]
                     batch_y = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
-                    loss = criterion(outputs, batch_y)
+                    loss = self._mixed_loss(outputs, batch_y, criterion)
                     train_loss.append(loss.item())
 
                 if (i + 1) % 100 == 0:
@@ -197,6 +223,9 @@ class Exp_Main(Exp_Basic):
 
                 print("Epoch: {0}, Steps: {1} | Train Loss: {2:.7f} Vali Loss: {3:.7f} Test Loss: {4:.7f}".format(
                     epoch + 1, train_steps, train_loss, vali_loss, test_loss))
+                if vali_loss <= best_vali_loss:
+                    best_vali_loss = float(vali_loss)
+                    best_epoch = epoch + 1
                 early_stopping(vali_loss, self.model, path)
             else:
                 print("Epoch: {0}, Steps: {1} | Train Loss: {2:.7f}".format(
@@ -211,6 +240,14 @@ class Exp_Main(Exp_Basic):
 
         best_model_path = path + '/' + 'checkpoint.pth'
         self.model.load_state_dict(torch.load(best_model_path))
+
+        if torch.cuda.is_available():
+            print('peak_vram_mb:{:.1f}'.format(
+                torch.cuda.max_memory_allocated() / (1024 ** 2)))
+            print('peak_vram_reserved_mb:{:.1f}'.format(
+                torch.cuda.max_memory_reserved() / (1024 ** 2)))
+        print('best_epoch:{}'.format(best_epoch))
+        print('best_vali_loss:{:.7f}'.format(best_vali_loss))
 
         return self.model
 
@@ -273,7 +310,7 @@ class Exp_Main(Exp_Basic):
                 preds.append(pred)
                 trues.append(true)
                 inputx.append(batch_x.detach().cpu().numpy())
-                if i % 20 == 0:
+                if i % 20 == 0 and os.environ.get('LTSF_SKIP_VISUAL', '0') != '1':
                     input = batch_x.detach().cpu().numpy()
                     gt = np.concatenate((input[0, :, -1], true[0, :, -1]), axis=0)
                     pd = np.concatenate((input[0, :, -1], pred[0, :, -1]), axis=0)
@@ -302,8 +339,9 @@ class Exp_Main(Exp_Basic):
         f.close()
 
         # np.save(folder_path + 'metrics.npy', np.array([mae, mse, rmse, mape, mspe,rse, corr]))
-        np.save(folder_path + 'pred.npy', preds)
-        np.save(folder_path + 'true.npy', trues)
+        if os.environ.get('LTSF_SAVE_ARRAYS', '1') != '0':
+            np.save(folder_path + 'pred.npy', preds)
+            np.save(folder_path + 'true.npy', trues)
         # np.save(folder_path + 'x.npy', inputx)
         return
 
