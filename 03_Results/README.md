@@ -1,24 +1,30 @@
 # 实验结果索引
 
-本目录汇总各阶段已完成的实测记录，并对接后续 5 号统一硬件全量实验与 6 号可视化材料。**所有论文原表数字（见 [paper_table2.csv](../paper_table2.csv)）仅作背景参照，不得写入本组实测结果列。**
+## 5 号统一实验：绘图与报告用表
 
-## 已有阶段性结果
+以[实验总表](../02_Experiments/all_results.xlsx)为准。[逐运行明细](../02_Experiments/all_results.csv)共 592 条，其中 128 条复用已有计算，并非 592 次独立训练。[覆盖率表](../02_Experiments/coverage.csv)的 6 个阶段均无缺项。独立重测的效率结果另见总表。
+
+| 用途 | 工作表 | 取数说明 |
+|---|---|---|
+| 主对比 | `main` | 6 个模型 × 4 个数据集 × 4 个步长，共 96 组，种子 2021 |
+| 消融与稳定性 | `ablation`、`multi_seed` | 区分模块开关与四种模型组合；后者的三种子统计覆盖 64 个配置，种子为 2021、2022、2023 |
+| 窗口敏感性 | `sensitivity` | DLinear 与 MS-MixLinear，输入长度 96、192、336、512，共 128 组 |
+| 频域损失 | `freq_loss` | 16 组配对，比较开启前后指标 |
+| 效率 | `efficiency` | 96 组独立重测，取参数量、平均每轮耗时和峰值显存，不混入早期 CPU 日志 |
+| 预测曲线与失败案例 | `handoff` | 160 条[自检记录](../02_Experiments/handoff_check.csv)仅用于定位文件。另取预测和真值数组，按[样本与变量顺序](../02_Experiments/sample_order/)对齐 |
+
+固定输入长度 336、种子 2021，在 4 个数据集 × 4 个预测步长的 16 组对比中，MS-MixLinear 相比 DLinear 有 11 组 MSE 更低、13 组 MAE 更低。多种子结论须另查消融表。详见[实验口径](../02_Experiments/task5_notes.md)与[文件交接](../02_Experiments/task5_handoff.md)。
+
+## 早期复现实验（单独引用）
+
+[原论文表格](../paper_table2.csv)仅作背景参照，不混入本组实测。
 
 1. **2 号基线复现（48 / 64 组完成）**
    - 说明与环境：[02_Experiments/baselines/README.md](../02_Experiments/baselines/README.md)
    - 汇总结果：[02_Experiments/baselines/logs/results.csv](../02_Experiments/baselines/logs/results.csv)
-   - 范围与硬件：`Linear`、`DLinear`、`NLinear` 在 `ETTh1`、`ETTh2`、`ETTm1`、`Weather` × `{96, 192, 336, 720}`（`seq_len=336`，`seed=2021`，Apple M5 Pro CPU）；`Autoformer` 共 16 组仅完成 1 组快速冒烟验证，完整配置待统一 GPU 补齐。
+   - 范围与硬件：`Linear`、`DLinear`、`NLinear` 在 `ETTh1`、`ETTh2`、`ETTm1`、`Weather` × `{96, 192, 336, 720}`（`seq_len=336`，`seed=2021`，Apple M5 Pro CPU）；`Autoformer` 共 16 组仅完成 1 组快速冒烟验证，完整结果见上方主表。
 2. **3 号 `DLinear` vs `DLinear_A` 对比与拆解消融（52 组）**
    - 对比简表：[task3_dlinear_vs_dlinear_a.md](task3_dlinear_vs_dlinear_a.md)
    - 原始明细：[task3_dlinear_vs_dlinear_a_raw.csv](task3_dlinear_vs_dlinear_a_raw.csv)
    - 阶段总结：[04_Report/Task3_ImproveA_Summary.md](../04_Report/Task3_ImproveA_Summary.md)
    - 范围与硬件：RTX 5060 GPU，单种子 `2021`（含额外补充数据集 `ETTm2`，主表对外汇报仍以大纲规定的 4 个数据集为准）。
-
-## 待接入结果（5 号统一硬件运行）
-
-5 号基于最新 `main`（已支持 `--seed` 与 `true.npy` 导出）在同一块 GPU 上补齐以下记录后纳入本目录：
-
-- **主对比全表**：6 个模型（`Autoformer`、`Linear`、`DLinear`、`NLinear`、`RLinear`、`MS_MixLinear`）× 4 个数据集 × 4 个预测步长；
-- **消融与多种子**：`DLinear` → `+A` → `+B` → `+A+B`（`2021/2022/2023` 均值 ± 标准差）；
-- **窗口敏感性与效率对比**：`seq_len ∈ {96, 192, 336, 512}`，以及同硬件下参数量、单 Epoch 耗时（s/epoch）与峰值显存；
-- **交接字段与文件**：记录数据集、预测长度、模型、开关、种子、MSE、MAE、参数量、训练耗时、峰值显存、代码提交号、日志路径，以及移交 6 号的 `pred.npy` 与 `true.npy`。
