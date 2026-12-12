@@ -2,15 +2,19 @@
 
 机器学习课程小组项目：基于 LTSF-Linear 的长时序预测复现与轻量化多尺度跨通道改进（`MS-MixLinear`）。
 
-## 当前进度（2026-12-08）
+## 当前进度（2026-12-13）
 
-已完成 1~4 号核心开发与第一轮合并，`main` 已开启服务端分支保护（合并需 PR 且至少 1 人审查，禁止强推与删分支）：
+[PR #9](https://github.com/SakuraLoveForever/ML-LTSF-2026/pull/9) 已合入 `main`。**6 号可以开始绘制对比图并整合报告。** [实验总表](02_Experiments/all_results.xlsx) 包含主对比、消融、窗口敏感性和效率结果；各图的数据来源见[结果索引](03_Results/README.md)。
+
+固定输入长度 336、种子 2021，在 4 个数据集 × 4 个预测步长的 16 组对比中，MS-MixLinear 相比 DLinear 有 11 组 MSE 更低、13 组 MAE 更低。这是单种子结果，不代表稳定提升。三种子消融见总表的 `multi_seed` 页。
 
 - **1 号（总控与理论）**：完成三篇论文精读、报告初稿、实验规范、答辩逐页文稿与问答手册，已合入 2/3/4 号分支并补齐 `--seed` 与 `true.npy` 导出。
-- **2 号（基线复现）**：完成 `run_baselines.py`、数据集校验 `SHA256SUMS` 与 48/64 组线性基线复现（Apple M5 Pro CPU）；`Autoformer` 16 组待统一 GPU 环境补跑。
+- **2 号（基线复现）**：完成 `run_baselines.py`、数据集校验 `SHA256SUMS` 与 48 组线性基线复现（Apple M5 Pro CPU）；`Autoformer` 的 16 组结果见 5 号主表。
 - **3 号（改进 A）**：实现 `DLinear_A`（`RevIN` + 多尺度滑动平均分解 + `rFFT` 频域去噪）并完成 52 组实测对比与消融（RTX 5060，单种子 `2021`）。
 - **4 号（改进 B 与集成）**：实现 `DLinear_B`（残差门控跨通道混合）、`RLinear` 与集成模型 `MS_MixLinear`，并附模型单测。
-- **待推进（5/6/7 号）**：5 号在统一 GPU 上运行全量主对比（含 `Autoformer`）、多种子消融、窗口敏感性与效率测试；6 号绘制 6 张核心图表并开展误差分析；7 号完善最终 PPT 并组织排练。
+- **5 号（系统实验）**：[批量调度](scripts/run_benchmark.py)与[结果汇总](scripts/parse_results.py)已合入，主对比覆盖 6 个模型共 96 组。详见[实验说明](02_Experiments/task5_notes.md)。
+- **6 号（绘图与报告）**：先用总表制作统计图；预测曲线和逐样本误差分析需向 5 号取得配对的 `pred.npy`、`true.npy`，按[交接说明](02_Experiments/task5_handoff.md)核对样本与变量顺序。
+- **7 号（汇报）**：可先更新结果页，待 6 号图表与失败案例定稿后组织排练。
 
 ## 核心新增模型与入口
 
