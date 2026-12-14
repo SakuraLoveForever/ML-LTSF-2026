@@ -210,9 +210,9 @@ AAAI 2023 论文 *Are Transformers Effective for Time Series Forecasting?* 提�
 
 ### 6.2 当前局限性与后续改进计划
 
-* **单种子局限**：本次 52 组实验均在统一单种子 `seed=2021` 下测得，依据小组 `02_Experiments/protocol.md` 规范，单种子提升暂不宣称为统计显著的稳定提升；后续需由 5 号对核心配置补跑多种子（如 `2021, 2022, 2023`）汇报均值与标准差。
+* **单种子局限**：本次 52 组实验均在统一单种子 `seed=2021` 下测得，依据小组 `02_Experiments/protocol.md` 规范，单种子提升暂不宣称为统计显著的稳定提升；后续需对核心配置补跑多种子（如 `2021, 2022, 2023`）汇报均值与标准差。
 * **训练耗时开销**：虽然参数量增幅不足 0.2%，但由于引入了 3 路 `AvgPool1d` 池化及 `rFFT/irFFT` 计算，单次训练总耗时约为原版 `DLinear` 的 2~2.5 倍（例如 `ETTh1` 从 ~10s 增至 ~25s，`ETTm1` 在 `batch_size=8` 时因迭代步数多耗时约 4~5 分钟），绝对耗时仍远低于 Transformer 类模型，但后续可在报告效率章节中如实对比说明。
-* **待补充横向基线与合体实验**：本报告聚焦 3 号分支自身相对 `DLinear` 的增量验证，尚未包含 `Autoformer`、`NLinear`、`RLinear` 及“3 号 + 4 号合体版（`MS-MixLinear`）”的完整横向对照，待 2 号与 4 号分支合入后由 5 号统一完成主对比表。
+* **待补充横向基线与合体实验**：本报告聚焦改进 A 分支自身相对 `DLinear` 的增量验证，尚未包含 `Autoformer`、`NLinear`、`RLinear` 及“改进 A + 改进 B 合体版（`MS-MixLinear`）”的完整横向对照；主对比表已在统一硬件上跑完，汇总见 `02_Experiments/all_results.xlsx`。
 
 ---
 

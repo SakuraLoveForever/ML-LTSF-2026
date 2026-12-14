@@ -1,6 +1,6 @@
-# 5 号实验记录（系统实验 & 消融评测）
+# 实验记录（系统实验 & 消融评测）
 
-对应分工：5 号，负责统一硬件上的批量实验、结果汇总与交付。
+对应内容：统一硬件上的批量实验、结果汇总与交付。
 数值结论以 `02_Experiments/all_results.xlsx` 为准，本文记录配置、口径与运行中发现并修掉的问题。
 
 ## 1. 环境
@@ -142,7 +142,7 @@ forward 输出 `torch.equal` 也过）。合并计算因此安全省算力，不
 `scripts/export_sample_order.py` 里样本数按 `len(block) - seq_len - max(horizons) + 1` 算，
 `max(horizons)` 是 720，于是 pl=96/192/336 的 `sample_order_*.csv` 全都只有 2161 行
 （720 那档的行数），而对应的 `pred.npy` 是 2785/2689/2545 行。
-结果就是 6 号按 `sample_index` 去对齐曲线时，短步长的三个数据集会把时间戳整体错位。
+结果就是按 `sample_index` 去对齐曲线时，短步长的三个数据集会把时间戳整体错位。
 
 改成按每个 `pred_len` 单独算样本数（数据加载器本来就是 `len - seq_len - pred_len + 1`），
 重新导出后行数与数组第一维完全对上。
@@ -222,4 +222,4 @@ scripts\parse_results.py --runs-root E:\ml-ltsf-runs \\
 ```
 
 Linux / macOS 用 `scripts/run_benchmark.sh`，参数一致。
-交付内容与目录结构见 `02_Experiments/task5_handoff.md`。
+交付内容与目录结构见 `02_Experiments/experiment_handoff.md`。

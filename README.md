@@ -10,7 +10,7 @@
 - **2 号（基线复现）**：完成 `run_baselines.py`、数据集校验 `SHA256SUMS` 与 48/64 组线性基线复现（Apple M5 Pro CPU）；`Autoformer` 16 组待统一 GPU 环境补跑。
 - **3 号（改进 A）**：实现 `DLinear_A`（`RevIN` + 多尺度滑动平均分解 + `rFFT` 频域去噪）并完成 52 组实测对比与消融（RTX 5060，单种子 `2021`）。
 - **4 号（改进 B 与集成）**：实现 `DLinear_B`（残差门控跨通道混合）、`RLinear` 与集成模型 `MS_MixLinear`，并附模型单测。
-- **待推进（5/6/7 号）**：5 号在统一 GPU 上运行全量主对比（含 `Autoformer`）、多种子消融、窗口敏感性与效率测试；6 号绘制 6 张核心图表并开展误差分析；7 号完善最终 PPT 并组织排练。
+- **统一硬件全量实验已跑完**：主对比 6 模型（含 `Autoformer`）× 4 数据集 × 4 步长、多种子消融、窗口敏感性与效率测试均已在统一硬件完成，汇总表见 [02_Experiments/all_results.xlsx](02_Experiments/all_results.xlsx)，交付说明见 [02_Experiments/experiment_handoff.md](02_Experiments/experiment_handoff.md)。
 
 ## 核心新增模型与入口
 

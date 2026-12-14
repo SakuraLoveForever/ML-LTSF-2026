@@ -1,6 +1,6 @@
 # 实验结果索引
 
-本目录汇总各阶段已完成的实测记录，并对接后续 5 号统一硬件全量实验与 6 号可视化材料。**所有论文原表数字（见 [paper_table2.csv](../paper_table2.csv)）仅作背景参照，不得写入本组实测结果列。**
+本目录汇总各阶段已完成的实测记录。统一硬件全量实验已接入，结果见 `02_Experiments/all_results.xlsx`，可视化材料见 `02_Experiments/experiment_handoff.md`。**所有论文原表数字（见 [paper_table2.csv](../paper_table2.csv)）仅作背景参照，不得写入本组实测结果列。**
 
 ## 已有阶段性结果
 
@@ -14,11 +14,11 @@
    - 阶段总结：[04_Report/Task3_ImproveA_Summary.md](../04_Report/Task3_ImproveA_Summary.md)
    - 范围与硬件：RTX 5060 GPU，单种子 `2021`（含额外补充数据集 `ETTm2`，主表对外汇报仍以大纲规定的 4 个数据集为准）。
 
-## 待接入结果（5 号统一硬件运行）
+## 已接入结果（统一硬件全量实验）
 
-5 号基于最新 `main`（已支持 `--seed` 与 `true.npy` 导出）在同一块 GPU 上补齐以下记录后纳入本目录：
+以下记录已在同一块 GPU 上补齐（`main` 已支持 `--seed` 与 `true.npy` 导出），汇总表见 `02_Experiments/all_results.xlsx`，实验记录见 `02_Experiments/experiment_notes.md`：
 
 - **主对比全表**：6 个模型（`Autoformer`、`Linear`、`DLinear`、`NLinear`、`RLinear`、`MS_MixLinear`）× 4 个数据集 × 4 个预测步长；
 - **消融与多种子**：`DLinear` → `+A` → `+B` → `+A+B`（`2021/2022/2023` 均值 ± 标准差）；
 - **窗口敏感性与效率对比**：`seq_len ∈ {96, 192, 336, 512}`，以及同硬件下参数量、单 Epoch 耗时（s/epoch）与峰值显存；
-- **交接字段与文件**：记录数据集、预测长度、模型、开关、种子、MSE、MAE、参数量、训练耗时、峰值显存、代码提交号、日志路径，以及移交 6 号的 `pred.npy` 与 `true.npy`。
+- **交接字段与文件**：记录数据集、预测长度、模型、开关、种子、MSE、MAE、参数量、训练耗时、峰值显存、代码提交号、日志路径，以及移交可视化环节的 `pred.npy` 与 `true.npy`。
