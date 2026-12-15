@@ -1,0 +1,27 @@
+{
+  "workbook": "all_results.xlsx",
+  "workbook_sha256": "5771c68a183a1948c75a968b959fc049b47f1d34b67d1c5273bdf4fb455beff8",
+  "workbook_sheets": [
+    "main",
+    "multi_seed",
+    "efficiency",
+    "sensitivity",
+    "freq_loss"
+  ],
+  "observed_case": {
+    "dataset": "ETTh2",
+    "raw_csv_sha256": "a3dc2c597b9218c7ce1cd55eb77b283fd459a1d09d753063f944967dd6b9218b",
+    "variable": "HUFL",
+    "test_start": "2017-10-24 00:00:00",
+    "test_end": "2018-02-20 23:00:00",
+    "observations": 2880,
+    "adjacent_pairs": 2879,
+    "selection": "Maximum absolute one-hour change; first time in case of a tie",
+    "event_start": "2017-11-11 05:00:00",
+    "event_end": "2017-11-11 06:00:00",
+    "value_before": 0.0,
+    "value_after": 33.42300033569336,
+    "signed_change": 33.42300033569336,
+    "absolute_change_p99": 10.15426120758055
+  }
+}

@@ -1,56 +1,55 @@
 # ML-LTSF-2026
 
-机器学习课程小组项目：基于 LTSF-Linear 的长时序预测复现与轻量化多尺度跨通道改进（`MS-MixLinear`）。
+机器学习课程项目。复现 LTSF-Linear，并研究可逆实例归一化、多尺度分解、频域滤波和残差门控跨通道混合组成的轻量模型 **MS-MixLinear**。
 
-## 当前进度（2026-12-13）
+## 报告与主要结果
 
-[PR #9](https://github.com/SakuraLoveForever/ML-LTSF-2026/pull/9) 已合入 `main`。**6 号可以开始绘制对比图并整合报告。** [实验总表](02_Experiments/all_results.xlsx) 包含主对比、消融、窗口敏感性和效率结果；各图的数据来源见[结果索引](03_Results/README.md)。
+- 课程报告：[Word](04_Report/course_report_2026-12-15.docx) · [PDF](04_Report/course_report_2026-12-15.pdf) · [Markdown](04_Report/course_report.md) · [课堂汇报逐页稿](05_Presentation/汇报逐页文稿.md)
+- 实验资料：[实验总表](02_Experiments/all_results.xlsx) · [逐运行明细](02_Experiments/all_results.csv) · [实验口径](02_Experiments/task5_notes.md)
+- 科研图：[消融增益](03_Results/figures/01_ablation.png) · [精度–速度](03_Results/figures/02_accuracy_speed.png) · [窗口敏感性](03_Results/figures/03_lookback.png) · [主对比误差](03_Results/figures/04_main_comparison.png) · [ETTh2 原始观测](03_Results/figures/05_observed_change.png) · [频域损失配对](03_Results/figures/06_frequency_loss.png)
 
-固定输入长度 336、种子 2021，在 4 个数据集 × 4 个预测步长的 16 组对比中，MS-MixLinear 相比 DLinear 有 11 组 MSE 更低、13 组 MAE 更低。这是单种子结果，不代表稳定提升。三种子消融见总表的 `multi_seed` 页。
+主对比共 96 组，包含 6 个模型、4 个数据集及 4 个预测步长。输入长度为 336，种子为 2021。相对 DLinear，MS-MixLinear 在 16 组的 11 组降低 MSE、13 组降低 MAE。三种子消融中，完整模型在 16 组的 12 组降低平均 MSE。两套统计各有固定实验范围。
 
-- **1 号（总控与理论）**：完成三篇论文精读、报告初稿、实验规范、答辩逐页文稿与问答手册，已合入 2/3/4 号分支并补齐 `--seed` 与 `true.npy` 导出。
-- **2 号（基线复现）**：完成 `run_baselines.py`、数据集校验 `SHA256SUMS` 与 48 组线性基线复现（Apple M5 Pro CPU）；`Autoformer` 的 16 组结果见 5 号主表。
-- **3 号（改进 A）**：实现 `DLinear_A`（`RevIN` + 多尺度滑动平均分解 + `rFFT` 频域去噪）并完成 52 组实测对比与消融（RTX 5060，单种子 `2021`）。
-- **4 号（改进 B 与集成）**：实现 `DLinear_B`（残差门控跨通道混合）、`RLinear` 与集成模型 `MS_MixLinear`，并附模型单测。
-- **5 号（系统实验）**：[批量调度](scripts/run_benchmark.py)与[结果汇总](scripts/parse_results.py)已合入，主对比覆盖 6 个模型共 96 组。详见[实验说明](02_Experiments/task5_notes.md)。
-- **6 号（绘图与报告）**：先用总表制作统计图；预测曲线和逐样本误差分析需向 5 号取得配对的 `pred.npy`、`true.npy`，按[交接说明](02_Experiments/task5_handoff.md)核对样本与变量顺序。
-- **7 号（汇报）**：可先更新结果页，待 6 号图表与失败案例定稿后组织排练。
+| 预测 96 步 | DLinear MSE | MS-MixLinear MSE | DLinear 秒 / 轮 | MS-MixLinear 秒 / 轮 |
+| --- | ---: | ---: | ---: | ---: |
+| ETTh2 | 0.29010 | 0.34472 | 0.46 | 1.29 |
+| Weather | 0.17417 | 0.16383 | 4.05 | 11.11 |
 
-## 核心新增模型与入口
+MSE 取正式总表 `main` 页。耗时取 `efficiency` 页 RTX 5080 独立重测的最后一轮。ETTh2 / 96 是相对 DLinear 退化比例最大的配置，MSE 上升 18.83%。[观测案例](03_Results/figures/observation_case.json)另行记录 HUFL 的小时变化，分析范围为真实观测。其与模型窗口误差的关系仍待正式逐窗口预测核验。
 
-- 共享归一化层：[layers/revin.py](layers/revin.py)
-- 改进 A：[models/DLinear_A.py](models/DLinear_A.py)（开关 `--use_revin`、`--use_multiscale`、`--ms_kernels`、`--use_freq_filter`、`--freq_cutoff_ratio`）
-- 改进 B 与强基线：[models/DLinear_B.py](models/DLinear_B.py)（开关 `--use_chmix` / `--disable_chmix`）、[models/RLinear.py](models/RLinear.py)
-- 终版集成模型：[models/MS_MixLinear.py](models/MS_MixLinear.py)（支持同时通过上述开关独立控制 A/B 子模块，并在 [run_longExp.py](run_longExp.py) 自动记录开关与 `--seed` 到 `des`）
-- 统一训练入口：[run_longExp.py](run_longExp.py)（已支持 `--seed`，测试阶段同时导出 `pred.npy` 与 `true.npy`）
-
-## 环境依赖与常用命令
-
-- **依赖文件说明**：
-  - [requirements.txt](requirements.txt)：通用精简核心依赖（`torch`、`numpy`、`pandas`、`scikit-learn`、`matplotlib`），优先使用。
-  - [requirements_task3.txt](requirements_task3.txt)：3 号在 Windows + RTX 5060（`torch==2.11.0+cu128`）环境导出的完整依赖清单，仅作环境对照参考。
-- **数据准备**：向 2 号获取标准 CSV 放入 `./dataset/`，并在根目录校验 [02_Experiments/baselines/SHA256SUMS](02_Experiments/baselines/SHA256SUMS)。
-- **代码测试与运行示例**：
+## 准备环境与数据
 
 ```bash
-# 模型单测与 A+B 消融还原检查
-python -m unittest discover -s tests
-python test_task3_smoke.py
-
-# 基线批量复现（2 号脚本）
-python run_baselines.py --help
-
-# DLinear vs DLinear_A 基准脚本（3 号脚本）
-python -u scripts/run_task3_benchmark.py
+python -m venv .venv
+# 激活 .venv 后运行
+python -m pip install numpy pandas matplotlib openpyxl
 ```
 
-## 材料与结果导航
+绘图依赖 Excel 读取库 `openpyxl` 及已安装的中文字体。支持 Microsoft YaHei、Noto Sans CJK SC、SimHei 和 PingFang SC，也可以通过 `--font` 指定字体文件。运行 GPU 实验时使用与显卡和驱动匹配的 PyTorch 版本。
 
-- **项目管理与规范**：[分工与验收](00_Project/handoff.md) · [协作规则](CONTRIBUTING.md) · [实验规范](02_Experiments/protocol.md)
-- **论文精读**：[LTSF-Linear 精读](01_Literature/01_LTSF-Linear精读.md) · [RLinear 精读](01_Literature/02_RLinear精读.md) · [MoLE 精读](01_Literature/03_MoLE精读.md)
-- **实验与结果索引**：[结果总览](03_Results/README.md) · [基线复现说明](02_Experiments/baselines/README.md) · [Task-3 对比表](03_Results/task3_dlinear_vs_dlinear_a.md) · [Task-3 总结](04_Report/Task3_ImproveA_Summary.md)
-- **报告与汇报**：[课程报告初稿](04_Report/course_report.md) · [汇报逐页文稿](05_Presentation/汇报逐页文稿.md) · [答辩问答手册](05_Presentation/QA_handbook.md) · [原始项目说明](README.upstream.md)
+六张图只需仓库中的正式总表、ETTh2 样本索引，以及 `dataset/ETTh2.csv`。CSV 可从 [ETT 官方目录](https://github.com/zhouhaoyi/ETDataset/tree/main/ETT-small) 获取，脚本会校验 [SHA256SUMS](02_Experiments/baselines/SHA256SUMS) 中的哈希。四个基准数据集的完整来源和时间切分见[基线说明](02_Experiments/baselines/README.md)。
 
-## 代码来源
+## 重绘报告图表
 
-基于 [cure-lab/LTSF-Linear](https://github.com/cure-lab/LTSF-Linear)，提交 `0c113668a3b88c4c4ee586b8c5ec3e539c4de5a6`，保留 Apache-2.0 [LICENSE](LICENSE)。其余理论对照文献信息见 [sources.json](01_Literature/sources.json)。
+```bash
+python scripts/plot_task6.py
+```
+
+命令生成六张 300 dpi PNG 及 `observation_case.json`，默认输出到 `03_Results/figures/`。图 1–4 和图 6 使用正式总表，图 5 使用原始 ETTh2 观测。可用 `--dataset-root` 指定 CSV 所在目录，用 `--out-dir` 指定输出位置。图表数据、样本选取规则和来源见[结果索引](03_Results/README.md)。
+
+训练与绘图有独立入口。训练环境见 [requirements.txt](requirements.txt)，批量实验和汇总见 [run_benchmark.py](scripts/run_benchmark.py)、[parse_results.py](scripts/parse_results.py) 和[实验说明](02_Experiments/task5_notes.md)。
+
+## 项目目录
+
+| 位置 | 内容 |
+| --- | --- |
+| [00_Project](00_Project/) | 分工、交接、验收 |
+| [01_Literature](01_Literature/) | LTSF-Linear、RLinear、MoLE 论文精读 |
+| [02_Experiments](02_Experiments/) | 实验协议、总表、样本顺序和变量信息 |
+| [03_Results](03_Results/README.md) | 图表、失败案例记录和早期复现结果 |
+| [04_Report](04_Report/) | 课程报告与阶段报告 |
+| [05_Presentation](05_Presentation/) | 汇报逐页稿与答辩手册 |
+| [models](models/) / [layers](layers/) | 模型与 RevIN 等组件 |
+| [scripts](scripts/) / [run_longExp.py](run_longExp.py) | 批量实验、指标汇总、可视化及训练入口 |
+
+核心实现见 [DLinear_A](models/DLinear_A.py)、[DLinear_B](models/DLinear_B.py)、[RLinear](models/RLinear.py) 和 [MS_MixLinear](models/MS_MixLinear.py)。项目基于 [cure-lab/LTSF-Linear](https://github.com/cure-lab/LTSF-Linear) 的 `0c113668a3b88c4c4ee586b8c5ec3e539c4de5a6` 提交，保留 Apache-2.0 [LICENSE](LICENSE)。协作约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
