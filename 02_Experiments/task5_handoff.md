@@ -14,6 +14,7 @@
 | 汇总总表 | `02_Experiments/all_results.xlsx` | 9 个页签，见下文 |
 | 交接自检 | `scripts/check_arrays.py` | 核对权重/数组/样本顺序三者是否对得上 |
 | 自检结果 | `02_Experiments/handoff_check.csv` | 每个关键运行一行 |
+| 路径对照表 | [handoff_paths_relative.csv](handoff_paths_relative.csv) | 按 run_id 关联自检结果；将 binary_root 的两个来源目录分别映射到本机目录，再拼接对应的相对路径。复用记录指向原运行目录。数组与权重需另行获取。 |
 | 逐运行明细 | `02_Experiments/all_results.csv` | 一行一次运行 |
 | 失败/中断清单 | `02_Experiments/failures.csv` | 单独列出，未混入结果表 |
 | 覆盖率核对 | `02_Experiments/coverage.csv` | 冻结矩阵逐格核对 |
