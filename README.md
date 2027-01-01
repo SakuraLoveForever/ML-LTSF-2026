@@ -2,7 +2,13 @@
 
 机器学习课程项目。复现 LTSF-Linear，并研究可逆实例归一化、多尺度分解、频域滤波和残差门控跨通道混合组成的轻量模型 **MS-MixLinear**。
 
-## 报告与主要结果
+## 第七组 · 最终提交
+
+[提交材料索引](06_Submission/README.md) · [27 页报告 PDF](06_Submission/01_课程报告/MS-MixLinear_课程报告.pdf) · [Word 原稿](06_Submission/01_课程报告/MS-MixLinear_课程报告.docx) · [修改说明](06_Submission/01_课程报告/教师意见修改说明.pdf) · [汇报 PPTX](06_Submission/04_课堂汇报/slides.pptx) · [演示 PDF](06_Submission/04_课堂汇报/slides.pdf)
+
+报告附录 C、D 汇总原论文复现偏差和三种子消融增益。图表、逐项对照与补充脚本见 [实验材料](06_Submission/02_实验图表/) 和 [复现说明](06_Submission/03_复现代码/README.md)。下方保留课堂汇报前的阶段资料。
+
+## 阶段报告与主要结果
 
 - 课程报告：[Word](04_Report/course_report_2026-12-15.docx) · [PDF](04_Report/course_report_2026-12-15.pdf) · [Markdown](04_Report/course_report.md) · [课堂汇报逐页稿](05_Presentation/汇报逐页文稿.md)
 - 实验资料：[实验总表](02_Experiments/all_results.xlsx) · [逐运行明细](02_Experiments/all_results.csv) · [实验口径](02_Experiments/task5_notes.md)
