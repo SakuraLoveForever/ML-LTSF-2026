@@ -1,0 +1,60 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{amsmath,amssymb}
+\usepackage[margin=2.5cm]{geometry}
+\allowdisplaybreaks
+\begin{document}
+\begin{center}
+\textbf{MS-MixLinear}\\[3pt]
+\small Group 7 --- Equations for the Machine Learning Report
+\end{center}
+\begin{equation}
+\widehat{y}=Wx+b,\qquad W\in\mathbb{R}^{H\times L},\quad b\in\mathbb{R}^{H}
+\end{equation}
+\begin{equation}
+T=M_{25}x,\qquad S=x-T,\qquad \widehat{y}=W_t T+W_s S+b
+\end{equation}
+\begin{equation}
+\mu=\frac{1}{L}\sum_{i=1}^{L}x_i,\qquad
+\sigma=\sqrt{\frac{1}{L}\sum_{i=1}^{L}(x_i-\mu)^2+\varepsilon}
+\end{equation}
+\begin{equation}
+z_i=\gamma\frac{x_i-\mu}{\sigma}+\beta,\qquad
+\widehat{y}_h=\sigma\frac{\widehat{z}_h-\beta}{\gamma+\varepsilon^2}+\mu
+\end{equation}
+\begin{equation}
+T=\sum_{j\in\{13,25,49\}} w_j M_j z,\qquad w=\operatorname{softmax}(a),\qquad S=z-T
+\end{equation}
+\begin{equation}
+F=\operatorname{rFFT}(S),\quad S'=(1-\alpha)S+\alpha\,\operatorname{irFFT}(q\odot F),\quad \alpha=\operatorname{sigmoid}(a_f)
+\end{equation}
+\begin{equation}
+f(u)=W_2\operatorname{GELU}(W_1u+b_1)+b_2
+\end{equation}
+\begin{equation}
+v=u+\tanh(g)\odot f(u),\qquad u,v,g\in\mathbb{R}^{C}
+\end{equation}
+\begin{equation}
+\frac{\partial J}{\partial g_c}
+=\left(1-\tanh^2 g_c\right)\sum_{n=1}^{B}\sum_{h=1}^{H}\frac{\partial J}{\partial v_{n,h,c}}\,
+ f_c(u_{n,h})
+\end{equation}
+\begin{equation}
+N_{\mathrm{test}}=n_{\mathrm{test}}-H+1
+\end{equation}
+\begin{equation}
+\mathrm{MSE}=\frac{1}{M}\sum_{i=1}^{M} e_i^2,\qquad
+\mathrm{MAE}=\frac{1}{M}\sum_{i=1}^{M}|e_i|
+\end{equation}
+\begin{equation}
+J_{\Delta}(u)=D(\tanh g)\,W_2\,D(\varphi'(\xi))\,W_1,\qquad \xi=W_1u+b_1
+\end{equation}
+\begin{equation}
+W_{\mathrm{eff}}=W_s+(W_t-W_s)M_{25}
+\end{equation}
+\begin{equation}
+J_f=\operatorname{mean}_{n,k,c}\left|\operatorname{rFFT}(\widehat{Y})_{n,k,c}-\operatorname{rFFT}(Y)_{n,k,c}\right|
+\end{equation}
+\begin{equation}
+J=(1-\lambda)\,\mathrm{MSE}+\lambda J_f,\qquad \lambda=0.8
+\end{equation}
+\end{document}
